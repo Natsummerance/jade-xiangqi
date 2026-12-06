@@ -1,0 +1,308 @@
+{
+  "music": [
+    {
+      "backend": "ace",
+      "operation": "text2music",
+      "caption": "Traditional Chinese instrumental chamber music for a meditative strategy game. Intimate warm guqin in the low register begins with a soft sliding pentatonic theme, breathy xiao bamboo flute answers in sparse phrases, delicate guzheng harmonics, long elegant natural rests, slow 66 bpm, acoustic wooden room, peaceful evening light, subtle restrained dynamics, pure instrumental.",
+      "instrumental": true,
+      "steps": 50,
+      "duration": 84,
+      "seed": 8127,
+      "variant": "xl-sft"
+    },
+    {
+      "backend": "ace",
+      "operation": "text2music",
+      "caption": "Traditional Chinese wuxia strategy game score, tense and noble, rhythmic pipa tremolo and low Chinese tanggu drum, delicate plucked ruan ostinato, answered by a soaring erhu melody in minor pentatonic, 96 bpm, spacious and balanced chamber ensemble, moderate dynamics and a soft resolved ending, pure instrumental.",
+      "instrumental": true,
+      "steps": 50,
+      "duration": 80,
+      "seed": 8144,
+      "variant": "xl-sft"
+    },
+    {
+      "backend": "ace",
+      "operation": "text2music",
+      "caption": "Serene traditional Chinese instrumental duet, winter river and falling snow, a high clear dizi flute floating above soft yangqin dulcimer and gentle guzheng glissandi. Elegantly ornamented slow pentatonic phrases, free rubato intro settles to a lilting 72 bpm pulse, airy room ambience, clean acoustic recording, long reflective coda.",
+      "instrumental": true,
+      "steps": 50,
+      "duration": 78,
+      "seed": 8161,
+      "variant": "xl-sft"
+    }
+  ],
+  "sfxSources": {
+    "capture": {
+      "text": "Cinematic game sound effect. A brief swooping rush of air into two heavy wooden blocks knocking together, a deep resonating bass impact with sparkling jade shards, short reverberation.",
+      "model": "sa3-small",
+      "seed": 4528,
+      "seconds": 2,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "capture3": {
+      "text": "Cinematic game sound effect. A brief swooping rush of air into two heavy wooden blocks knocking together, a deep resonating bass impact with sparkling jade shards, short reverberation.",
+      "model": "sa3-small",
+      "seed": 5528,
+      "seconds": 3.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "check2": {
+      "text": "A single urgent strike on a Chinese opera bronze gong with a bright metallic crash and sonorous ringing decay, isolated, cinematic game cue.",
+      "model": "sa3-small",
+      "seed": 5096,
+      "seconds": 2.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "check3": {
+      "text": "A single urgent strike on a Chinese opera bronze gong with a bright metallic crash and sonorous ringing decay, isolated, cinematic game cue.",
+      "model": "sa3-small",
+      "seed": 5596,
+      "seconds": 3.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "flip2": {
+      "text": "Single thick wooden chip spinning in the air with a flutter and landing on a table. Quick pair of bright hollow clicks, dry and close up.",
+      "model": "sa3-small",
+      "seed": 5062,
+      "seconds": 2.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "move2": {
+      "text": "One hard solid rosewood game piece set down firmly on a polished resonant wooden board, very crisp sharp wooden clack followed by a warm low knock. Isolated studio foley close up.",
+      "model": "sa3-small",
+      "seed": 5011,
+      "seconds": 2.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "move3": {
+      "text": "One hard solid rosewood game piece set down firmly on a polished resonant wooden board, very crisp sharp wooden clack followed by a warm low knock. Isolated studio foley close up.",
+      "model": "sa3-small",
+      "seed": 5511,
+      "seconds": 3.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "select2": {
+      "text": "Single tiny light bamboo wood knock, delicate, muted dry tick of one small wooden disc on rosewood, isolated very close microphone foley, very short.",
+      "model": "sa3-small",
+      "seed": 5045,
+      "seconds": 2.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "shuffle": {
+      "text": "Dozens of round Chinese chess tiles rattling and shuffling across a hardwood board, sliding and tumbling together in a short flurry, close-up crisp foley.",
+      "model": "sa3-small",
+      "seed": 4579,
+      "seconds": 2,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "undo2": {
+      "text": "Short, soft reversed airy whoosh with a delicate high plucked string harmonic, isolated magical game interface sound effect.",
+      "model": "sa3-small",
+      "seed": 5130,
+      "seconds": 2.0,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    },
+    "win": {
+      "text": "Triumphant ancient Chinese court victory stinger. Three bright ascending pentatonic bronze chime bells with a resounding deep drum accent, lush natural hall reverb.",
+      "model": "sa3-small",
+      "seed": 4613,
+      "seconds": 4,
+      "steps": 12,
+      "negative_prompt": "voices, speech, conversation, distortion, background noise"
+    }
+  },
+  "layerFields": [
+    "source",
+    "offsetSeconds",
+    "durationSeconds",
+    "speed",
+    "amplitude",
+    "delaySeconds (default 0)"
+  ],
+  "cues": {
+    "move": {
+      "peakDb": -3,
+      "saturation": 2.8,
+      "layers": [
+        [
+          "move3",
+          0.094,
+          0.57,
+          1,
+          1
+        ],
+        [
+          "move2",
+          0.542,
+          0.29,
+          1.05,
+          0.32,
+          0.009
+        ]
+      ]
+    },
+    "select": {
+      "peakDb": -6,
+      "saturation": 2.5,
+      "layers": [
+        [
+          "select2",
+          0.104,
+          0.19,
+          1,
+          1
+        ],
+        [
+          "move2",
+          0.237,
+          0.2,
+          1.21,
+          0.22,
+          0.005
+        ]
+      ]
+    },
+    "capture": {
+      "peakDb": -3,
+      "saturation": 2.05,
+      "layers": [
+        [
+          "capture3",
+          0.026,
+          1.1,
+          1,
+          1
+        ],
+        [
+          "capture",
+          0.03,
+          0.7,
+          0.93,
+          0.74,
+          0.005
+        ],
+        [
+          "move3",
+          0.1,
+          0.5,
+          0.77,
+          0.65,
+          0.006
+        ]
+      ]
+    },
+    "flip": {
+      "peakDb": -4.5,
+      "saturation": 2.6,
+      "layers": [
+        [
+          "flip2",
+          0.006,
+          0.48,
+          1,
+          1
+        ],
+        [
+          "select2",
+          0.104,
+          0.15,
+          1.28,
+          0.42,
+          0.155
+        ]
+      ]
+    },
+    "check": {
+      "peakDb": -5.5,
+      "saturation": 1.55,
+      "layers": [
+        [
+          "check2",
+          0,
+          1.85,
+          1,
+          1
+        ],
+        [
+          "check3",
+          0,
+          1.99,
+          1.08,
+          0.21,
+          0.02
+        ]
+      ]
+    },
+    "win": {
+      "peakDb": -3.0,
+      "saturation": 2.7,
+      "layers": [
+        [
+          "win",
+          0.01,
+          2.87,
+          1,
+          1
+        ],
+        [
+          "check3",
+          0,
+          2,
+          0.78,
+          0.12,
+          0.03
+        ]
+      ]
+    },
+    "shuffle": {
+      "peakDb": -4.0,
+      "saturation": 2.25,
+      "layers": [
+        [
+          "shuffle",
+          0.035,
+          1.27,
+          1,
+          1
+        ],
+        [
+          "flip2",
+          0,
+          0.77,
+          1.03,
+          0.22,
+          0.015
+        ]
+      ]
+    },
+    "undo": {
+      "peakDb": -7.0,
+      "saturation": 1.25,
+      "layers": [
+        [
+          "undo2",
+          0.072,
+          1.39,
+          1.56,
+          1
+        ]
+      ]
+    }
+  },
+  "voicePresets": {
+    "male": "用地道的香港粤语，成熟男声，沉稳磁性，充满威严，果断有力地说",
+    "female": "用地道的香港粤语，年轻女声，英气爽朗，语速轻快，果断有力地说",
+    "en": "Short and decisive, warm resonant heroic voice in a historical game.",
+    "fr": "En français, voix théâtrale, noble et déterminée, diction naturelle et nette."
+  }
+}

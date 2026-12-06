@@ -1,0 +1,271 @@
+import {
+  createElement,
+  BookOpen,
+  ScrollText,
+  Swords,
+  Settings,
+  Volume2,
+  VolumeX,
+  Music,
+  Music2,
+  Maximize,
+  Minimize,
+  X,
+  Lightbulb,
+  Undo2,
+  Flag,
+  RotateCw,
+  RefreshCw,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Play,
+  Pause,
+  CircleHelp,
+  SkipForward,
+  NotebookPen,
+  Earth,
+  ArrowLeftRight,
+  Layers,
+  LibraryBig,
+  Bot,
+  Users,
+  SlidersHorizontal,
+  Crown,
+  Save,
+  Download,
+  StepBack,
+  StepForward,
+  Compass,
+  Mountain,
+  History,
+  Plus,
+  CircleUserRound,
+  Timer,
+  Grid3x3,
+  Eye,
+  Leaf,
+  Rotate3D,
+  LockKeyhole,
+  Feather,
+  Map,
+  BookMarked,
+} from "lucide";
+import zh from "./zh.json";
+const icons = {
+  BookOpen,
+  ScrollText,
+  Swords,
+  Settings,
+  Volume2,
+  VolumeX,
+  Music,
+  Music2,
+  Maximize,
+  Minimize,
+  X,
+  Lightbulb,
+  Undo2,
+  Flag,
+  RotateCw,
+  RefreshCw,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Play,
+  Pause,
+  CircleHelp,
+  SkipForward,
+  NotebookPen,
+  Earth,
+  ArrowLeftRight,
+  Layers,
+  LibraryBig,
+  Bot,
+  Users,
+  SlidersHorizontal,
+  Crown,
+  Save,
+  Download,
+  StepBack,
+  StepForward,
+  Compass,
+  Mountain,
+  History,
+  Plus,
+  CircleUserRound,
+  Timer,
+  Grid3x3,
+  Eye,
+  Leaf,
+  Rotate3D,
+  LockKeyhole,
+  Feather,
+  Map,
+  BookMarked,
+};
+export const $ = <E extends HTMLElement = HTMLElement>(s: string) =>
+  document.querySelector<E>(s)!;
+export const icon = (i: keyof typeof icons) =>
+  createElement(icons[i]).outerHTML;
+export const languages: Record<string, string> = {
+  zh: "简体中文",
+  tw: "繁體中文",
+  en: "English",
+  fr: "Français",
+  ru: "Русский",
+  it: "Italiano",
+  es: "Español",
+  ja: "日本語",
+  de: "Deutsch",
+  ar: "العربية",
+};
+export const prefs = {
+  lang: "zh",
+  music: true,
+  sound: true,
+  voice: true,
+  film: !matchMedia("(prefers-reduced-motion)").matches,
+  angle: 24,
+  speed: 1,
+  volume: 0.55,
+  track: 1,
+  ...JSON.parse(localStorage.getItem("jadePrefs") || "{}"),
+};
+const files = import.meta.glob("./*.json", {
+  eager: true,
+  import: "default",
+}) as Record<string, Record<string, string>>;
+export function t(k: string): string {
+  return (
+    files["./" + prefs.lang + ".json"]?.[k] || zh[k as keyof typeof zh] || k
+  );
+}
+export function han() {
+  return ["zh", "tw", "ja"].includes(prefs.lang);
+}
+export const savePrefs = () =>
+  localStorage.setItem("jadePrefs", JSON.stringify(prefs));
+export const button = (
+  id: string,
+  i: keyof typeof icons | null,
+  text = "",
+  cls = "",
+  extra = "",
+) =>
+  '<button type="button" data-do="' +
+  id +
+  '" class="' +
+  cls +
+  '" ' +
+  extra +
+  ">" +
+  (i ? icon(i) : "") +
+  (text ? "<span>" + text + "</span>" : "") +
+  "</button>";
+export const tool = (id: string, i: keyof typeof icons, key = id) =>
+  button(
+    id,
+    i,
+    "",
+    "tool",
+    'title="' + t(key) + '" aria-label="' + t(key) + '"',
+  );
+export function opts(key: string, list: string[], selected: string) {
+  return list
+    .map((i) =>
+      button(key + ":" + i, null, t(i), i === selected ? "chosen" : ""),
+    )
+    .join("");
+}
+export function select(
+  key: string,
+  list: string[],
+  val: string,
+  format: (v: string) => string = t,
+) {
+  return (
+    '<select id="' +
+    key +
+    '">' +
+    list
+      .map(
+        (i) =>
+          '<option value="' +
+          i +
+          '" ' +
+          (i === val ? "selected" : "") +
+          ">" +
+          format(i) +
+          "</option>",
+      )
+      .join("") +
+    "</select>"
+  );
+}
+export const label = (k: string, v: string) =>
+  "<label><span>" + t(k) + "</span>" + v + "</label>";
+export const toggle = (key: string, val: boolean, title = key) =>
+  label(
+    title,
+    '<input type="checkbox" id="' + key + '" ' + (val ? "checked" : "") + ">",
+  );
+export const dlg = $<HTMLDialogElement>("dialog");
+export function modal(name: string, body: string, cls = "") {
+  const keep = dlg.open ? dlg.scrollTop : 0;
+  dlg.className = cls;
+  dlg.innerHTML =
+    '<div class="modalHead"><h2>' +
+    name +
+    "</h2>" +
+    tool("close", "X") +
+    "</div>" +
+    body;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = keep;
+}
+let to = 0;
+export function toast(text: string) {
+  $("#toast").textContent = text;
+  $("#toast").classList.add("on");
+  clearTimeout(to);
+  to = window.setTimeout(() => $("#toast").classList.remove("on"), 2800);
+}
+const music = new Audio();
+export const sounds = {
+  ready: false,
+  bg() {
+    if (!prefs.music) {
+      music.pause();
+      return;
+    }
+    if (!this.ready) return;
+    music.volume = prefs.volume * 0.45;
+    const src = "/audio/bgm-" + prefs.track + ".mp3";
+    if (!music.src.endsWith(src)) music.src = src;
+    if (music.paused) music.play().catch(() => {});
+  },
+  play(name: string, voice = false) {
+    if (!(voice ? prefs.voice : prefs.sound)) return;
+    const audio = new Audio(
+      "/audio/" + (voice ? "voice/" : "") + name + ".mp3",
+    );
+    audio.volume = prefs.volume;
+    audio.play().catch(() => {});
+  },
+};
+music.onended = () => {
+  prefs.track = (prefs.track % 3) + 1;
+  sounds.bg();
+  savePrefs();
+};
+addEventListener(
+  "pointerdown",
+  () => {
+    sounds.ready = true;
+    sounds.bg();
+  },
+  { once: true },
+);

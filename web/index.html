@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>弈山河 · 中国象棋</title>
+    <meta name="theme-color" content="#f4e3bf" />
+    <link rel="icon" href="/seal.svg" />
+    <link rel="preload" href="/fonts/MaShanZheng.ttf" as="font" crossorigin />
+    <link rel="preload" href="/art/mountains.webp" as="image" />
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <div id="stage" role="application" aria-label="象棋"></div>
+      <div id="rail"></div>
+      <div id="tools"></div>
+      <div id="caption" aria-live="polite"></div>
+    </main>
+    <dialog></dialog>
+    <div id="toast" role="status"></div>
+    <div id="loading">弈山河</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

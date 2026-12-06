@@ -1,0 +1,888 @@
+import "./style.css";
+import { Table } from "./board";
+import {
+  standard,
+  notation,
+  rewind,
+  glyph,
+  type Game,
+  type Board,
+  type Config,
+  type Step,
+} from "./common";
+import {
+  $,
+  button as b,
+  t,
+  han,
+  icon,
+  tool,
+  select,
+  label,
+  opts,
+  toggle,
+  languages,
+  prefs,
+  savePrefs,
+  sounds,
+  modal,
+  dlg,
+  toast,
+} from "./ui";
+import { edit, editorChange, editorClick } from "./editor";
+import { puzzles, openings } from "./library";
+let g: Game,
+  draft: Config,
+  selected = -1,
+  hint: number[] | null = null,
+  table: Table,
+  working = false,
+  received = Date.now(),
+  page = "";
+type RecordFile = { board: Board; history: Step[]; name: string };
+let review: RecordFile | null = null,
+  frame = 0;
+const mine = (): RecordFile[] =>
+  JSON.parse(localStorage.getItem("jadeHistory") || "[]");
+const name = (o: { en: string; name: string }) => {
+  const i = puzzles.findIndex((p) => p.name === o.name);
+  return i >= 0
+    ? t("study" + (i + 1))
+    : t("opening" + (openings.findIndex((p) => p.name === o.name) + 1));
+};
+const fmt = (ms: number) =>
+  [Math.floor(ms / 60000), Math.floor(ms / 1000) % 60]
+    .map((i) => String(i).padStart(2, "0"))
+    .join(":");
+const moveText = (m: Step) =>
+  han() ? notation(m) : m.piece[1] + " " + square(m.from) + "–" + square(m.to);
+const square = (i: number) => "abcdefghi"[i % 9] + (9 - Math.floor(i / 9));
+const side = (x: string) => t(x === "r" ? "red" : "black");
+function tick() {
+  if (!g) return;
+  for (let i of [0, 1]) {
+    const el = $("#time" + i);
+    if (el)
+      el.textContent = fmt(
+        g.clock[i] +
+          (g.rev !== 1 && !g.winner && !g.paused && g.turn === (i ? "b" : "r")
+            ? Date.now() - received
+            : 0),
+      );
+  }
+}
+function header() {
+  document.documentElement.lang = prefs.lang === "tw" ? "zh-Hant" : prefs.lang;
+  document.documentElement.dir = prefs.lang === "ar" ? "rtl" : "ltr";
+  document.body.classList.toggle("western", !han());
+  $("header").innerHTML =
+    '<button class="logo" data-do="home">弈山河<i>象棋</i></button><nav>' +
+    b("home", "Swords", t("play"), "active") +
+    b("puzzles", "Mountain", t("puzzles")) +
+    b("records", "ScrollText", t("records")) +
+    b("culture", "BookOpen", t("culture")) +
+    '</nav><div class="utilities">' +
+    tool("music", prefs.music ? "Music2" : "Music") +
+    tool("sound", prefs.sound ? "Volume2" : "VolumeX") +
+    tool("full", document.fullscreenElement ? "Minimize" : "Maximize") +
+    tool("settings", "Settings") +
+    "</div>";
+  $("#tools").innerHTML =
+    tool("view", "Rotate3D", "perspective") +
+    tool("rotate", "RefreshCw") +
+    tool("how", "CircleHelp", "how");
+  $("[data-do=music]").classList.toggle("off", !prefs.music);
+}
+function player(c: string) {
+  const cpu = g.mode === "cvc" || (g.mode === "pve" && g.side !== c);
+  const on = c === g.turn && !g.winner && !g.paused;
+  const who = cpu
+    ? t(c === "b" ? "zhuge" : "zhao")
+    : g.mode === "pve"
+      ? t("me")
+      : side(c);
+  return (
+    '<div class="player ' +
+    c +
+    (on ? " on" : "") +
+    '"><div class="portrait"><img alt="" src="/art/' +
+    (c === "r" ? "red" : "black") +
+    '.webp"><i>' +
+    glyph(c + "K") +
+    '</i></div><div class="who"><strong>' +
+    who +
+    "</strong><small>" +
+    (cpu ? t("cpu") + " · " + t("l" + g.level) : side(c) + " · " + t("human")) +
+    '</small></div><div class="clock"><span id="time' +
+    (c === "r" ? 0 : 1) +
+    '"></span>' +
+    (on
+      ? "<small><i></i>" + (cpu ? t("thinking") : t("turn")) + "</small>"
+      : "") +
+    "</div></div>"
+  );
+}
+function moveList(h: Step[], count = h.length) {
+  return (
+    '<div class="list">' +
+    (h.length
+      ? h
+          .map(
+            (m, i) =>
+              (i % 2
+                ? ""
+                : "<em>" + String(i / 2 + 1).padStart(2, "0") + "</em>") +
+              b(
+                "seek:" + String(i + 1),
+                null,
+                moveText(m),
+                (i === count - 1 ? "latest " : "") + m.piece[0],
+              ),
+          )
+          .join("")
+      : '<div class="vacant">' +
+        icon("Feather") +
+        "<span>" +
+        t("empty") +
+        "</span></div>") +
+    "</div>"
+  );
+}
+function rail() {
+  const { mode, turn, history: h } = g;
+  let puzzle = puzzles.find(
+    (o) => JSON.stringify(o.board) === JSON.stringify(g.config.board),
+  );
+  const watch = mode === "cvc";
+  let title = puzzle ? name(puzzle) : t(mode);
+  const status = g.winner
+    ? g.winner === "draw"
+      ? t("draw")
+      : side(g.winner) + " " + t("wins")
+    : g.paused
+      ? t("paused")
+      : g.check
+        ? t("check")
+        : t(turn === "r" ? "redTurn" : "blackTurn");
+  $("#rail").innerHTML =
+    '<section class="panel"><div class="inset"></div><div class="corners"><i></i><i></i><i></i><i></i></div>' +
+    (review
+      ? "<h2>" +
+        review.name +
+        '</h2><div class="ruleline">' +
+        t("replay") +
+        " · " +
+        frame +
+        " / " +
+        review.history.length +
+        "</div>" +
+        moveList(review.history, frame) +
+        '<div class="actions">' +
+        b("first", "StepBack", "") +
+        b("prev", "ChevronLeft", t("prev")) +
+        b("next", "ChevronRight", t("next")) +
+        b("last", "StepForward", "") +
+        "</div>" +
+        b("live", "ArrowLeftRight", t("back"), "primary")
+      : '<button class="head" data-do="new">' +
+        title +
+        icon("ChevronDown") +
+        '</button><div class="ruleline">' +
+        (puzzle ? t("par").replace("{n}", String(puzzle.par)) : t(g.variant)) +
+        "</div>" +
+        player(table.flip ? "r" : "b") +
+        '<div class="score"><div class="scoretop">' +
+        icon("ScrollText") +
+        "<strong>" +
+        t("moves") +
+        "</strong><span>" +
+        String(Math.ceil(h.length / 2)).padStart(2, "0") +
+        " " +
+        t("round") +
+        "</span></div>" +
+        moveList(h) +
+        "</div>" +
+        player(table.flip ? "b" : "r") +
+        '<div class="actions">' +
+        b("undo", "Undo2", t("undo"), " ", !h.length ? "disabled" : "") +
+        (mode === "pve"
+          ? b(
+              "hint",
+              "Lightbulb",
+              t("hint"),
+              "",
+              g.cpu || g.paused || g.winner ? "disabled" : "",
+            )
+          : b(
+              "pause",
+              g.paused ? "Play" : "Pause",
+              g.paused ? t("continue") : t("pause"),
+            )) +
+        (watch
+          ? b("records", "ScrollText", t("records"))
+          : b(
+              "resign",
+              "Flag",
+              t("resign"),
+              "",
+              g.cpu || g.winner || g.paused ? "disabled" : "",
+            )) +
+        "</div>" +
+        b("new", "RefreshCw", t("new"), "primary")) +
+    "</section>";
+  const list = $(".list");
+  if (review) {
+    const latest = $(".latest");
+    if (latest) list.scrollTop = latest.offsetTop - list.clientHeight * 0.5;
+  } else list.scrollTop = list.scrollHeight;
+  $("#caption").innerHTML = review
+    ? ""
+    : g.paused
+      ? b("pause", "Play", t("continue"))
+      : g.check || g.winner
+        ? "<strong>" + status + "</strong>"
+        : "";
+  tick();
+}
+function redraw() {
+  if (review)
+    table.show(
+      rewind(review.board, review.history, frame),
+      -1,
+      [],
+      review.history[frame - 1],
+    );
+  else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
+}
+async function api(action: string, params: object = {}) {
+  const r = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ...params }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+function configure() {
+  table.angle = prefs.angle;
+  table.speed = prefs.speed;
+  table.film = prefs.film;
+  table.resize();
+}
+async function update(n: Game) {
+  if (g && g.rev === n.rev && g.session === n.session) return;
+  received = Date.now();
+  const prev = g,
+    newGame = !g || g.session !== n.session;
+  g = n;
+  selected = -1;
+  hint = null;
+  if (newGame) {
+    review = null;
+    table.flip = g.mode === "pve" && g.side === "b";
+  }
+  if (review) return;
+  if (dlg.open) {
+    redraw();
+    rail();
+    return;
+  }
+  const m = g.history.at(-1);
+  if (prev && newGame && (g.variant === "hidden" || g.variant === "flip")) {
+    rail();
+    sounds.play("shuffle");
+    await table.shuffle(g.board);
+  } else if (
+    !newGame &&
+    prev &&
+    m &&
+    g.history.length === prev.history.length + 1 &&
+    prev.board[m.from] === m.piece
+  ) {
+    table.show(prev.board);
+    $("#toast").classList.remove("on");
+    $("#caption").innerHTML = prefs.film
+      ? b("skip", "SkipForward", t("skip"))
+      : "";
+    if (m.from !== m.to)
+      sounds.play(
+        m.piece[0] +
+          ("KABNRCP".includes(m.piece[1])
+            ? m.piece[1]
+            : ({ X: "A", Y: "N", Z: "C" } as Record<string, string>)[
+                m.piece[1]
+              ] || "P") +
+          (m.captured ? "-capture" : ""),
+        true,
+      );
+    try {
+      await table.motion(m, () =>
+        sounds.play(m.revealed ? "flip" : m.captured ? "capture" : "move"),
+      );
+    } catch (e) {
+      console.warn("Animation skipped", e);
+      table.film = false;
+    }
+    if (g.winner) sounds.play("win");
+    else if (g.check) sounds.play("check");
+  }
+  redraw();
+  rail();
+  if (g.winner && !dlg.open) result();
+}
+async function action(a: string, data: object = {}) {
+  if (working || table.busy) return;
+  working = true;
+  try {
+    if (a === "hint")
+      $("#caption").innerHTML = "<strong>" + t("thinking") + "</strong>";
+    let n = await api(a, { rev: g?.rev, ...data });
+    if (a === "hint") {
+      if (n.rev !== g.rev || !n.hint) return;
+      selected = -1;
+      hint = n.hint;
+      redraw();
+      toast(
+        moveText({ piece: g.board[hint![0]]!, from: hint![0], to: hint![1] }),
+      );
+    } else {
+      if (a === "start" || a === "resign") dlg.close();
+      if (a === "undo") sounds.play("undo");
+      await update(n);
+    }
+  } catch (e) {
+    toast(a === "start" ? t("invalid") : t("error"));
+    console.error(e);
+  } finally {
+    working = false;
+    if (a === "hint") rail();
+  }
+}
+function pick(i: number) {
+  if (
+    !g ||
+    working ||
+    review ||
+    table.busy ||
+    g.paused ||
+    g.winner ||
+    g.cpu ||
+    dlg.open
+  )
+    return;
+  if (i >= 0 && g.legal.some(([f, to]) => f === selected && to === i)) {
+    action("move", { from: selected, to: i });
+    return;
+  }
+  if (i >= 0 && g.legal.some(([f, to]) => f === i && to === i)) {
+    action("move", { from: i, to: i });
+    return;
+  }
+  selected = i !== selected && g.legal.some(([f]) => i === f) ? i : -1;
+  hint = null;
+  if (selected !== -1) sounds.play("select");
+  redraw();
+}
+function result() {
+  page = "result";
+  modal(
+    g.winner === "draw" ? t("draw") : side(g.winner!) + " " + t("wins"),
+    '<div class="buttons">' +
+      b("save", "BookMarked", t("saveGame")) +
+      b("replay", "History", t("replay")) +
+      "</div>" +
+      b("again", "RefreshCw", t("again"), "primary"),
+  );
+}
+function setup() {
+  page = "setup";
+  const { variant: v, level: l, mode: m, side: s } = draft;
+  modal(
+    t("new"),
+    "<h3>" +
+      t("mode") +
+      '</h3><div class="buttons modes">' +
+      (["pve", "pvp", "cvc"] as const)
+        .map((mode, i) =>
+          b(
+            "mode:" + mode,
+            (["Bot", "Users", "Eye"] as const)[i],
+            t(mode),
+            m === mode ? "chosen" : "",
+          ),
+        )
+        .join("") +
+      "</div><h3>" +
+      t("rules") +
+      '</h3><div class="buttons">' +
+      opts("variant", ["standard", "hidden", "flip", "custom"], v) +
+      "</div><p>" +
+      t(v + "Info") +
+      "</p>" +
+      (v === "custom"
+        ? b("edit", "SlidersHorizontal", t("edit"), "border")
+        : "") +
+      (m !== "pvp"
+        ? "<h3>" +
+          t("level") +
+          '</h3><div class="buttons">' +
+          opts("level", ["l1", "l2", "l3", "l4", "l5"], "l" + l) +
+          "</div>"
+        : "") +
+      (m === "pve"
+        ? "<h3>" +
+          t("side") +
+          '</h3><div class="buttons">' +
+          opts("side", ["red", "black"], s === "r" ? "red" : "black") +
+          "</div>"
+        : "") +
+      b("start", "Swords", t("start"), "primary"),
+  );
+}
+function settings() {
+  page = "settings";
+  modal(
+    t("settings"),
+    label(
+      "language",
+      select("lang", Object.keys(languages), prefs.lang, (k) => languages[k]),
+    ) +
+      toggle("film", prefs.film, "fx") +
+      label(
+        "speed",
+        select(
+          "speed",
+          ["0.75", "1", "1.5", "2", "3"],
+          String(prefs.speed),
+          (v) => v + " ×",
+        ),
+      ) +
+      label(
+        "perspective",
+        '<input id="angle" type="range" min="0" max="50" value="' +
+          prefs.angle +
+          '">',
+      ) +
+      "<hr>" +
+      toggle("sound", prefs.sound) +
+      toggle("voice", prefs.voice) +
+      toggle("music", prefs.music) +
+      label(
+        "track",
+        select("track", ["1", "2", "3"], String(prefs.track), (v) =>
+          t("music" + v),
+        ),
+      ) +
+      label(
+        "volume",
+        '<input id="volume" type="range" min="0" max="100" value="' +
+          Math.round(prefs.volume * 100) +
+          '">',
+      ),
+  );
+}
+function records() {
+  page = "records";
+  modal(
+    t("records"),
+    '<div class="buttons">' +
+      b("replay", "History", t("current")) +
+      b("save", "Save", t("saveGame")) +
+      b("download", "Download", t("export")) +
+      "</div><h3>" +
+      t("opening") +
+      '</h3><div class="catalog">' +
+      openings.map((o, i) => b("opening:" + i, "BookOpen", name(o))).join("") +
+      "</div><h3>" +
+      t("mine") +
+      '</h3><div class="catalog">' +
+      (mine()
+        .map((o, i) => b("saved:" + i, "ScrollText", o.name))
+        .join("") || "<p>" + t("none") + "</p>") +
+      "</div>",
+  );
+}
+const record = (): RecordFile => ({
+  board: g.board,
+  history: g.history,
+  name: new Date().toLocaleString(document.documentElement.lang),
+});
+function view(r: RecordFile, n = 0) {
+  dlg.close();
+  review = r;
+  frame = Math.min(r.history.length, Math.max(n, 0));
+  redraw();
+  rail();
+}
+function showOpening(i: number) {
+  const o = openings[i],
+    board = standard.slice();
+  const history = o.moves.map(([from, to]) => {
+    let piece = board[from]!,
+      captured = board[to];
+    board[to] = piece;
+    board[from] = null;
+    return { from, to, piece, captured };
+  });
+  view({ board, history, name: name(o) });
+}
+function info(how = false) {
+  page = "info";
+  modal(
+    t(how ? "how" : "history"),
+    how
+      ? ["moveHelp", "standardInfo", "hiddenInfo", "flipInfo"]
+          .map(
+            (k, i) =>
+              "<h3>" +
+              t(["standard", "play", "hidden", "flip"][i]) +
+              "</h3><p>" +
+              t(k) +
+              "</p>",
+          )
+          .join("")
+      : '<div class="wash"></div>' +
+          ["origins", "song", "river", "books"]
+            .map(
+              (k, i) =>
+                "<h3>" +
+                t(k) +
+                "</h3><p>" +
+                t(["originText", "songText", "riverText", "bookText"][i]) +
+                "</p>",
+            )
+            .join("") +
+          "<footer>" +
+          t("source") +
+          ' · <a href="https://chiculture.org.hk/index.php/sc/china-five-thousand-years/4174" target="_blank" rel="noopener">中国文化研究院</a> · <a href="https://www.xqmuseum.cn/articledetail/25.html" target="_blank" rel="noopener">深圳市棋国象棋博物馆</a></footer>',
+  );
+}
+document.addEventListener("click", async (e) => {
+  const btn = (e.target as Element).closest<HTMLButtonElement>("[data-do]");
+  if (!btn) return;
+  let [k, v] = btn.dataset.do!.split(":");
+  if (k === "close") {
+    if (page === "editor") {
+      setup();
+      return;
+    }
+    dlg.close();
+    return;
+  }
+  if (k === "skip") {
+    table.finish = true;
+    return;
+  }
+  if (table.busy) {
+    table.finish = true;
+    return;
+  }
+  if (dlg.open && page === "editor") {
+    editorClick(k, v, (c) => {
+      draft = c;
+      setup();
+    });
+    return;
+  }
+  switch (k) {
+    case "home":
+    case "live":
+      review = null;
+      redraw();
+      rail();
+      break;
+    case "new":
+      draft = {
+        variant: g.variant,
+        mode: g.mode,
+        side: g.side,
+        level: g.level,
+        ...(g.variant === "custom"
+          ? {
+              board: g.config.board,
+              rules: g.config.rules,
+              turn: g.config.turn,
+            }
+          : {}),
+      };
+      setup();
+      break;
+    case "again":
+      await action("start", { config: g.config });
+      break;
+    case "mode":
+      draft.mode = v;
+      setup();
+      break;
+    case "variant":
+      draft = {
+        variant: v,
+        mode: draft.mode,
+        level: draft.level,
+        side: draft.side,
+        ...(v === "custom"
+          ? JSON.parse(localStorage.getItem("jadeRules") || "{}")
+          : {}),
+      };
+      setup();
+      break;
+    case "side":
+      draft.side = v[0];
+      setup();
+      break;
+    case "level":
+      draft.level = +v.slice(1);
+      setup();
+      break;
+    case "edit":
+      page = "editor";
+      edit(draft);
+      break;
+    case "start":
+      if (draft.variant === "custom" && !draft.rules) {
+        page = "editor";
+        edit(draft);
+      } else await action("start", { config: draft });
+      break;
+    case "settings":
+      settings();
+      break;
+    case "music":
+    case "sound":
+      prefs[k] = !prefs[k];
+      if (k === "sound") prefs.voice = prefs.sound;
+      savePrefs();
+      sounds.bg();
+      header();
+      break;
+    case "full":
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+      break;
+    case "view":
+      prefs.angle = prefs.angle === 0 ? 24 : 0;
+      configure();
+      savePrefs();
+      break;
+    case "rotate":
+      table.flip = !table.flip;
+      redraw();
+      rail();
+      break;
+    case "hint":
+    case "undo":
+      await action(k);
+      break;
+    case "resign":
+      page = "resign";
+      modal(
+        t("resign"),
+        "<p>" +
+          t("lost") +
+          '</p><div class="buttons">' +
+          b("close", null, t("cancel")) +
+          b("yes", "Flag", t("confirm"), "chosen") +
+          "</div>",
+      );
+      break;
+    case "yes":
+      await action("resign");
+      break;
+    case "pause":
+      await action("pause", { paused: !g.paused });
+      break;
+    case "puzzles":
+      page = k;
+      modal(
+        t(k),
+        '<div class="studies">' +
+          puzzles
+            .map((o, i) =>
+              b(
+                "puzzle:" + i,
+                null,
+                "<i>" +
+                  String(i + 1).padStart(2, "0") +
+                  "</i><strong>" +
+                  name(o) +
+                  "</strong><small>" +
+                  t("par").replace("{n}", String(o.par)) +
+                  "</small>",
+              ),
+            )
+            .join("") +
+          "</div>",
+        "wide",
+      );
+      break;
+    case "puzzle":
+      await action("start", {
+        config: {
+          mode: "pve",
+          side: "r",
+          level: 4,
+          variant: "standard",
+          board: puzzles[+v].board,
+        },
+      });
+      break;
+    case "records":
+      records();
+      break;
+    case "save":
+      localStorage.setItem(
+        "jadeHistory",
+        JSON.stringify([record(), ...mine()].slice(0, 60)),
+      );
+      records();
+      toast(t("saved"));
+      break;
+    case "download": {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(record())], { type: "application/json" }),
+      );
+      a.download = "xiangqi-" + Date.now() + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 500);
+      break;
+    }
+    case "opening":
+      showOpening(+v);
+      break;
+    case "saved":
+      view(mine()[+v]);
+      break;
+    case "seek":
+      view(review || record(), +v);
+      break;
+    case "first":
+    case "last":
+    case "prev":
+    case "next":
+      if (review)
+        view(
+          review,
+          k === "first"
+            ? 0
+            : k === "last"
+              ? review.history.length
+              : frame + (k === "prev" ? -1 : 1),
+        );
+      break;
+    case "replay":
+      view(record());
+      break;
+    case "how":
+    case "culture":
+      info(k === "how");
+      break;
+  }
+});
+dlg.addEventListener("change", (e) => {
+  const el = e.target as HTMLInputElement;
+  if (page === "editor") {
+    editorChange(el);
+    return;
+  }
+  if (page !== "settings") return;
+  const key = el.id;
+  prefs[key] =
+    el.type === "checkbox"
+      ? el.checked
+      : key === "lang"
+        ? el.value
+        : key === "volume"
+          ? +el.value / 100
+          : +el.value;
+  if (key === "track") prefs.music = true;
+  savePrefs();
+  configure();
+  sounds.bg();
+  header();
+  rail();
+  if (key === "lang" || key === "track") settings();
+});
+dlg.addEventListener("click", (e) => {
+  if (e.target === dlg) {
+    const r = dlg.getBoundingClientRect();
+    if (
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
+      dlg.close();
+  }
+});
+document.addEventListener("fullscreenchange", header);
+addEventListener("keydown", (e) => {
+  if (dlg.open || !table || !g) return;
+  if (e.key === " " && table.busy) {
+    e.preventDefault();
+    table.finish = true;
+    return;
+  }
+  if (e.key === "Escape") {
+    if (table.busy) {
+      table.finish = true;
+      return;
+    }
+    review = null;
+    pick(-1);
+    redraw();
+    rail();
+  }
+  if (
+    !review &&
+    g.mode === "cvc" &&
+    e.key === " " &&
+    !g.winner &&
+    document.activeElement?.tagName !== "BUTTON"
+  ) {
+    e.preventDefault();
+    action("pause", { paused: !g.paused });
+    return;
+  }
+  if (review && e.key.startsWith("Arrow"))
+    view(review, frame + (e.key === "ArrowRight" ? 1 : -1));
+  if (g && !review && g.mode === "pve" && e.key === "h") action("hint");
+});
+async function boot() {
+  const [data] = await Promise.all([
+    api("state"),
+    document.fonts.load("40px Brush"),
+  ]);
+  table = new Table($("#stage"), pick);
+  configure();
+  header();
+  await update(data);
+  $("#loading").remove();
+  setInterval(tick, 500);
+  let poll = false;
+  setInterval(async () => {
+    if (working || table.busy || poll || document.hidden) return;
+    poll = true;
+    const rev = g.rev;
+    try {
+      const data = await api("state", { since: g.rev });
+      if (!data.same && !working && !table.busy && rev === g.rev) {
+        working = true;
+        try {
+          await update(data);
+        } finally {
+          working = false;
+        }
+      }
+    } catch {
+      toast(t("error"));
+    } finally {
+      poll = false;
+    }
+  }, 380);
+}
+boot().catch((e) => {
+  $("#loading").textContent = t("error");
+  console.error(e);
+});
