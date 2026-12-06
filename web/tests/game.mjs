@@ -80,8 +80,6 @@ test(
           path: process.env.JADE_SHOTS + "/" + label + ".png",
         });
     };
-    const paused = async () =>
-      p.waitForFunction(() => !document.querySelector("[data-do=skip]"));
     await p.goto(base);
     await p.waitForSelector("canvas");
     await p.waitForSelector("#loading", { state: "detached" });
@@ -129,18 +127,20 @@ test(
     await snap("replay");
     await click("live");
     console.log("Real capture, save and playback OK");
+    // The centre file occasionally reveals a cannon that mates immediately.
+    // An outside pawn isolates reveal/ownership from the end-of-game dialog.
     await start("pvp", "hidden");
     await sleep(1820);
     await snap("hidden");
-    await p.mouse.click(598, 573);
-    await p.mouse.click(598, 504);
+    await p.mouse.click(290, 573);
+    await p.mouse.click(294, 504);
     await wait("seek:1");
     g = await api();
-    assert.equal(g.history[0].revealed, g.board[49]);
+    assert.equal(g.history[0].revealed, g.board[45]);
     assert.ok(g.history[0].revealed);
     await start("pvp", "flip");
     await sleep(1820);
-    await p.mouse.click(598, 573);
+    await p.mouse.click(290, 573);
     await wait("seek:1");
     g = await api();
     assert.equal(g.history[0].from, g.history[0].to);
