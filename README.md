@@ -2,9 +2,26 @@
 
 一盘可以和朋友、电脑或 AI Harness 一起下的 3D 中国象棋。Rust 负责棋规、暗子身份与搜索，Three.js 负责棋盘、角色和镜头。资源随游戏提供，构建后本机离线可玩。
 
-![弈山河初始对局，左侧为青绿山水，右侧为棋谱与双方时钟](docs/start.webp)
+[在线游玩](https://xiangqi.iphone5.cn/)　·　[演武场](https://xiangqi.iphone5.cn/#theatre)　·　[棋苑](https://xiangqi.iphone5.cn/#history)
 
-## 开始下棋
+![弈山河主菜单](docs/lobby.webp)
+
+点击开屏或按空格、回车、Esc 可以跳过动画。主菜单支持方向键和回车。选择「开始对弈」配置新局，或直接打开残局、棋谱、演武场和棋苑。对局内点左上角题字或右上角小屋回到菜单，可继续未结束的棋局。
+
+**战斗声线**　打开「设置 → 战斗声线」选择并试听。在线版提供两套普通话、两套粤语、法语和英语。红黑双方、揭棋、演武场和将帅退场始终使用当前选择。设置会保存在此浏览器，棋苑的朗读声线独立选择。
+
+## 网页版与存档
+
+网页用 Web Worker 运行同一套 Rust 棋规与搜索。每个标签页独立对弈，刷新原标签页可继续，浏览器限制本地存储时仅保留当前页面的棋局。新标签页单独开局，同机双人轮流落子。关闭标签页前可去棋谱页收藏。网页不连接电脑上的 Rust 服务或 MCP。
+
+```sh
+npm ci --prefix web
+npm run build:site --prefix web
+```
+
+将 `.local-stage/deploy/jade-xiangqi/` 作为站点根目录。仓库内提供预编译的 WASM 文件，修改 Rust 棋规后先安装 `rustup target add wasm32-unknown-unknown`，再运行 `sh scripts/build-wasm.sh` 重新编译。发布命令默认使用仓库自带的配音，另有可选的[成品配音包](docs/audio.md)。
+
+## 在本机启动原生服务
 
 准备 Rust 稳定版、Node.js 22.12 以上版本、npm 和支持 WebGL 2 的浏览器。在项目根目录执行以下命令。
 
@@ -62,7 +79,7 @@ cargo run --locked --release
 
 ![演武场的十四个角色和五个特殊场面](docs/cast.webp)
 
-公开版随附三首器乐配乐、八种音效和 28 句角色语音。本机可另装 Fish Drama 3 合成的角色与旁白音频，私人录音和复刻声音不随仓库分发。详见[声音制作与台词](docs/audio.md)。山水画和两幅头像由 OpenAI 图像生成工具制作。书法字体为 [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng)，随附 [SIL OFL 1.1](web/public/fonts/OFL.txt)。
+公开版随附三首器乐配乐、八种音效和 28 句角色语音。本机可另装 Fish Drama 3 合成的角色与旁白音频，私人录音和复刻声音不随仓库分发。详见[声音制作与台词](docs/audio.md)。[主菜单原画](docs/menu-art.txt)、山水画和两幅头像由 OpenAI 图像生成工具制作。书法字体为 [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng)，随附 [SIL OFL 1.1](web/public/fonts/OFL.txt)。首屏书法字形采用 WOFF2 子集，增加新字后可在装有 fonttools[woff] 的 Python 环境中运行 `python3 scripts/subset-brush.py`。
 
 ## AI 对弈
 

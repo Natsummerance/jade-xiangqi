@@ -24,7 +24,7 @@ Stable Audio 3 Small SFX 用 12 步生成木棋碰撞、翻动、风声与钟磬
 
 ## 公开版角色台词
 
-`voice/rK.mp3` 是红帅行棋，`voice/rK-capture.mp3` 是红帅吃子。其余按相同方式命名。英语和法语采用 Qwen3-TTS 1.7B CustomVoice 的预设声线。粤语采用 VoxCPM2 的男女声描述分别生成，保留说话人音色的自然差异。音频中的对话语言跟随角色。
+`voice/rK.mp3` 是红帅行棋，`voice/rK-capture.mp3` 是红帅吃子。其余按相同方式命名。英语和法语采用 Qwen3-TTS 1.7B CustomVoice 的预设声线。粤语采用 VoxCPM2 的男女声描述分别生成，保留说话人音色的自然差异。下表记录素材最初的角色归属。现在玩家在设置里选定战斗声线，双方固定使用同一套台词。随仓库提供的普通素材可选两套粤语、一套法语和一套英语。
 
 | 角色 | 声线 | 行棋 | 吃子 |
 | --- | --- | --- | --- |
@@ -57,17 +57,17 @@ Stable Audio 3 Small SFX 用 12 步生成木棋碰撞、翻动、风声与钟磬
 
 ## 本地配音包
 
-开发机可以在 `web/public/audio/private/` 下安装另行制作的 MP3。游戏只读取制成的音频，运行时不用加载 TTS 模型。这个目录不会提交到 Git。构建会把目录复制到 `web/dist`，发布站点时请用不含私人音频的干净检出重新构建。参考录音、声线数据库和模型均应保存在站点目录之外。
+开发机可以在 `web/public/audio/private/` 下安装另行制作的 MP3。游戏只读取制成的音频，运行时不用加载 TTS 模型。这个目录不会提交到 Git。本机版构建会把目录复制到 `web/dist`。静态站点命令 `npm run build:site --prefix web` 默认排除该目录。显式设置 `JADE_PUBLISH_DUBS=1` 时，构建程序只将匹配下表的成品 MP3 复制到站点的 `audio/game/`，发布后任何访问者均可读取。参考录音、声线数据库和模型均应保存在站点目录之外。
 
 | 路径格式 | 内容 |
 | --- | --- |
-| `voice/rK.mp3`、`voice/rK-capture.mp3` | 红帅走子、吃子。其他 13 个角色按相同规则命名 |
-| `voice/rK-fall.mp3`、`voice/bK-fall.mp3` | 红帅和黑将的终局台词 |
+| `cast/ink/rK.mp3`、`cast/ink/rK-capture.mp3` | 红帅走子、吃子。其他 13 个角色按相同规则命名 |
+| `cast/ink/rK-fall.mp3`、`cast/ink/bK-fall.mp3` | 红帅和黑将的终局台词 |
 | `history/ink/origins.mp3` | 第一章故事全文 |
 | `history/ink/textorigins.mp3` | 第一章原典节选与简析 |
 
 六种声线的目录依次为普通话 `ink`、`bell`，粤语 `jade`、`rain`，法语 `rouge` 和英语 `dawn`。章节名为 `origins`、`river`、`court`、`bronze`、`manual` 和 `plum`。原典音频在章节名前加 `text`。中文、英文和法文的故事与节选稿位于 [chronicles](../web/src/chronicles/)，粤语稿在 [yue.json](../web/src/chronicles/yue.json)。
 
-本地版本使用 Fish Drama 3 合成，包含 30 条游戏台词与 72 条阅读音轨。完整安装后运行 `python3 scripts/audio/verify_cast.py`，检查文件是否可解码、时长、峰值和长静音。语音内容与表现仍需听审。新增或移除音频后，重新运行 `npm run build --prefix web` 或重启 Vite 开发服务器以刷新清单。
+本地版本使用 Fish Drama 3 合成，完整的六套配音共 180 条游戏台词与 72 条阅读音轨。完整安装后运行 `python3 scripts/audio/verify_cast.py`，检查文件是否可解码、时长、峰值和长静音。语音内容与表现仍需听审。新增或移除音频后，重新运行 `npm run build --prefix web` 或重启 Vite 开发服务器以刷新清单。
 
-游戏按文件优先使用本地角色台词，缺少时使用公开版对应台词。未安装终局台词时保留钟磬音效。没有对应朗读文件时，阅读器保留全文、译注和文献链接，并显示录音不可用。
+双方的 14 个角色都使用设置选中的一套战斗声线。演武场和暗棋揭晓后也沿用选择，棋苑朗读可单独切换。单条缺失时只复用该声线同类型的台词。未安装终局台词时保留钟磬音效。没有对应朗读文件时，阅读器保留全文、译注和文献链接，并显示录音不可用。

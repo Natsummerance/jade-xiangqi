@@ -1,12 +1,17 @@
 //! Xiangqi on a 9 by 10 board, with public positions separated from the blind deal.
 //! Square 0 is Black's left corner as viewed from Red, square 89 the lower right.
+use crate::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use crate::time::WorkerTime;
 use rand::{seq::SliceRandom, Rng, SeedableRng};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, time::Duration};
+
+#[cfg(target_arch = "wasm32")]
+use crate::game_rng;
+#[cfg(not(target_arch = "wasm32"))]
+use rand::thread_rng as game_rng;
 
 type Move = (usize, usize);
 const BLACK: u8 = 32;
@@ -518,7 +523,7 @@ impl Game {
         let mut deal = [0; 90];
         if rules.hidden {
             let mut bag = initial_bag();
-            bag.shuffle(&mut rand::thread_rng());
+            bag.shuffle(&mut game_rng());
             for (i, p) in pos.board.iter_mut().enumerate() {
                 if *p != 0 && kind(*p) != b'K' {
                     *p |= MASK;
@@ -535,6 +540,42 @@ impl Game {
             history: Vec::new(),
         })
     }
+    // Only the browser worker persists the private deal. Never include this
+    // in view(), postMessage responses or exported records.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn checkpoint(&self) -> Value {
+        let moves: Vec<Move> = self.history.iter().map(|h| h.mv).collect();
+        json!({"moves": moves, "deal": self.deal.as_slice()})
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn restore(&mut self, data: &Value) -> Option<()> {
+        let saved: Vec<u8> = serde_json::from_value(data["deal"].clone()).ok()?;
+        let deal: [u8; 90] = saved.try_into().ok()?;
+        let mut bag = deal;
+        let mut expected = self.deal;
+        if expected
+            .iter()
+            .zip(deal)
+            .any(|(&a, b)| (a == 0) != (b == 0))
+        {
+            return None;
+        }
+        expected.sort_unstable();
+        bag.sort_unstable();
+        if bag != expected {
+            return None;
+        }
+        self.deal = deal;
+        // Replay with the same legality checker rather than trusting a board
+        // or history from client storage. This rebuilds exact undo snapshots.
+        let moves: Vec<Move> = serde_json::from_value(data["moves"].clone()).ok()?;
+        for (from, to) in moves {
+            self.play(from, to).ok()?;
+        }
+        Some(())
+    }
+
     fn outcome(&self, moves: &[Move]) -> Option<&'static str> {
         if moves.is_empty() {
             return Some(label(other(self.pos.turn)));
@@ -878,7 +919,7 @@ fn choose(
     mut bag: Vec<u8>,
 ) -> Option<Move> {
     if level == 1 {
-        let mut rng = rand::thread_rng();
+        let mut rng = game_rng();
         if rng.gen_bool(0.65) {
             return moves.choose(&mut rng).copied();
         }

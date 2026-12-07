@@ -1,4 +1,10 @@
 {
+  "menu": "Menu principale",
+  "resumeGame": "Riprendi",
+  "battleVoice": "Voce in battaglia",
+  "audition": "Ascolta la voce",
+  "loadFailed": "Impossibile caricare il gioco. Verifica la connessione e il supporto WebGL.",
+  "retry": "Riprova",
   "finale": "Finale",
   "synthetic": "Voci generate con IA",
   "theatre": "Esibizioni",

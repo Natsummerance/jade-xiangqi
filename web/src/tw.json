@@ -1,4 +1,10 @@
 {
+  "menu": "主選單",
+  "resumeGame": "繼續對局",
+  "battleVoice": "戰鬥聲線",
+  "audition": "試聽戰鬥語音",
+  "loadFailed": "棋局載入失敗，請檢查網路和 WebGL 支援。",
+  "retry": "重新載入",
   "finale": "終局",
   "synthetic": "AI 合成配音",
   "theatre": "演武場",

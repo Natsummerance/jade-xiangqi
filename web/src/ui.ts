@@ -1,7 +1,8 @@
-import { lineUrl } from "./dubbing";
+import { lineUrl, casts } from "./dubbing";
 import {
   createElement,
   BookOpen,
+  House,
   ScrollText,
   Swords,
   Settings,
@@ -56,6 +57,7 @@ import {
 import zh from "./zh.json";
 const icons = {
   BookOpen,
+  House,
   ScrollText,
   Swords,
   Settings,
@@ -128,6 +130,7 @@ export const prefs = {
   music: true,
   sound: true,
   voice: true,
+  battleVoice: "ink",
   film: !matchMedia("(prefers-reduced-motion)").matches,
   angle: 24,
   speed: 1,
@@ -135,6 +138,8 @@ export const prefs = {
   track: 1,
   ...JSON.parse(localStorage.getItem("jadePrefs") || "{}"),
 };
+if (!casts.some((n) => n.id === prefs.battleVoice))
+  prefs.battleVoice = casts[0].id;
 const files = import.meta.glob("./*.json", {
   eager: true,
   import: "default",
@@ -237,6 +242,7 @@ export function toast(text: string) {
 const music = new Audio();
 let spoken: HTMLAudioElement | undefined;
 let synth: AudioContext | undefined;
+let bufferedVoice: AudioBufferSourceNode | undefined;
 const samples = new globalThis.Map<string, AudioBuffer>();
 function prepareSounds() {
   if (!window.AudioContext) return;
@@ -258,6 +264,8 @@ export const sounds = {
   ready: false,
   reading: false,
   stopVoice() {
+    bufferedVoice?.stop();
+    bufferedVoice = undefined;
     spoken?.pause();
     spoken = undefined;
   },
@@ -326,8 +334,8 @@ export const sounds = {
       v.stop(t + 0.64 / prefs.speed);
     }
   },
-  play(name: string, voice = false) {
-    if (!(voice ? prefs.voice : prefs.sound)) return;
+  play(name: string, voice = false, preview = false) {
+    if (!preview && !(voice ? prefs.voice : prefs.sound)) return;
     const buffer = !voice && samples.get(name);
     if (synth?.state === "running" && buffer) {
       const t = synth.currentTime;
@@ -351,7 +359,9 @@ export const sounds = {
       }
       return;
     }
-    const url = voice ? lineUrl(name) : "/audio/" + name + ".mp3";
+    const url = voice
+      ? lineUrl(name, prefs.battleVoice)
+      : "/audio/" + name + ".mp3";
     if (!url || (voice && this.reading)) return;
     const audio = new Audio(url);
     if (voice) {
@@ -359,20 +369,41 @@ export const sounds = {
       spoken = audio;
     }
     audio.volume = prefs.volume;
-    audio.play().catch(() => {});
+    audio.play().catch(async (error) => {
+      // Some mobile browsers require a new audio element to start inside
+      // the tap itself. The stage cues arrive later, after camera motion.
+      const ctx = synth;
+      if (error?.name !== "NotAllowedError" || ctx?.state !== "running") return;
+      try {
+        const response = await fetch(url);
+        const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+        if (voice && (spoken !== audio || this.reading)) return;
+        const source = ctx.createBufferSource();
+        const volume = ctx.createGain();
+        volume.gain.value = prefs.volume;
+        source.buffer = buffer;
+        source.connect(volume).connect(ctx.destination);
+        if (voice) bufferedVoice = source;
+        source.start();
+      } catch {
+        /* A missing sound must not interrupt a move. */
+      }
+    });
   },
 };
 music.onended = () => {
   prefs.track = (prefs.track % 3) + 1;
   sounds.bg();
   savePrefs();
+  dispatchEvent(new Event("jade-track"));
 };
-addEventListener(
-  "pointerdown",
-  () => {
+function unlock() {
+  if (!sounds.ready) {
     sounds.ready = true;
     prepareSounds();
-    sounds.bg();
-  },
-  { once: true },
-);
+  }
+  if (synth?.state === "suspended") void synth.resume().catch(() => {});
+  sounds.bg();
+}
+for (const event of ["keydown", "pointerdown", "touchend", "click"])
+  addEventListener(event, unlock, { once: true, passive: true });

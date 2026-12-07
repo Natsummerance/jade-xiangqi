@@ -39,12 +39,12 @@ def main():
     if not CAST.is_dir():
         raise SystemExit("No local voice pack installed. See docs/audio.md.")
     lines = [
-        f"voice/{side}{role}{kind}"
+        f"{side}{role}{kind}"
         for side in "rb" for role in "KABNRCP" for kind in ("", "-capture")
-    ] + ["voice/rK-fall", "voice/bK-fall"]
-    speech = sum(check(line, False) for line in lines)
-    print(f"{len(lines)} game clips ({speech:.1f}s)")
+    ] + ["rK-fall", "bK-fall"]
     for voice in NARRATORS:
+        speech = sum(check(f"cast/{voice}/{line}", False) for line in lines)
+        print(f"{voice:6} {len(lines)} game clips ({speech:.1f}s)")
         recordings = [
             f"history/{voice}/{edition}{chapter['id']}"
             for edition in ("", "text") for chapter in CHAPTERS

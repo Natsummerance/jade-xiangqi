@@ -1,4 +1,10 @@
 {
+  "menu": "Hauptmenü",
+  "resumeGame": "Fortsetzen",
+  "battleVoice": "Kampfstimme",
+  "audition": "Stimme anhören",
+  "loadFailed": "Spiel konnte nicht geladen werden. Prüfe die Verbindung und die WebGL-Unterstützung.",
+  "retry": "Erneut laden",
   "finale": "Finale",
   "synthetic": "KI-Stimmen",
   "theatre": "Vorführungen",

@@ -6,16 +6,42 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <style>
+      body.in-lobby {
+        background-color: #0d211f;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-content: center;
+        color: #ffe4a8;
+        background: #102926;
+        text-align: center;
+      }
+      .in-lobby > main,
+      .in-lobby > header {
+        visibility: hidden;
+      }
+    </style>
+    <link rel="preload" href="/art/empire.webp" as="image" />
     <title>弈山河 · 中国象棋</title>
     <meta name="theme-color" content="#f4e3bf" />
     <link rel="icon" href="/seal.svg" />
-    <link rel="preload" href="/fonts/MaShanZheng.ttf" as="font" crossorigin />
+    <link
+      rel="preload"
+      href="/fonts/jade-brush.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="preload" href="/art/mountains.webp" as="image" />
     <link rel="prefetch" href="/art/company.webp" as="image" />
   </head>
-  <body>
-    <header></header>
-    <main>
+  <body class="in-lobby">
+    <header inert></header>
+    <main inert>
       <div id="stage" role="application" aria-label="象棋"></div>
       <div id="rail"></div>
       <div id="tools"></div>
@@ -23,7 +49,14 @@
     </main>
     <dialog></dialog>
     <div id="toast" role="status"></div>
-    <div id="loading">弈山河</div>
+    <section id="lobby" inert></section>
+    <div id="loading" role="status">
+      <div class="opening-title" dir="ltr">
+        <span>弈</span><span>山</span><span>河</span><i>象棋</i>
+      </div>
+      <div class="roman" dir="ltr">JADE XIANGQI</div>
+      <small>···</small>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

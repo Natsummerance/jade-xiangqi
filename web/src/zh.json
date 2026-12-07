@@ -1,4 +1,10 @@
 {
+  "menu": "主菜单",
+  "resumeGame": "继续对局",
+  "battleVoice": "战斗声线",
+  "audition": "试听战斗语音",
+  "loadFailed": "棋局加载失败，请检查网络和 WebGL 支持。",
+  "retry": "重新载入",
   "finale": "终局",
   "synthetic": "AI 合成配音",
   "theatre": "演武场",

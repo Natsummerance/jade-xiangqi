@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "build:site": "VITE_STANDALONE=1 npm run build -- --outDir ../.local-stage/deploy/jade-xiangqi --emptyOutDir",
     "dev": "vite",
     "format": "prettier --write src index.html",
     "test": "node --test --test-concurrency=1 tests/*.mjs"

@@ -158,7 +158,7 @@ const speechNames: Record<string, string[]> = {
   de: ["Mandarin", "Kantonesisch", "Französisch", "Englisch"],
   ar: ["الماندرين", "الكانتونية", "الفرنسية", "الإنجليزية"],
 };
-const language = (code: string) =>
+export const language = (code: string) =>
   (speechNames[prefs.lang] || speechNames.en)[
     ["zh", "yue", "fr", "en"].indexOf(code)
   ] || code;

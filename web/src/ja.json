@@ -1,4 +1,10 @@
 {
+  "menu": "メインメニュー",
+  "resumeGame": "対局を続ける",
+  "battleVoice": "対局ボイス",
+  "audition": "音声を試聴",
+  "loadFailed": "読み込みに失敗しました。ネットワークと WebGL の対応状況をご確認ください。",
+  "retry": "再試行",
   "finale": "終局",
   "synthetic": "AI合成音声",
   "theatre": "演武場",

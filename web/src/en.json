@@ -1,4 +1,10 @@
 {
+  "menu": "Main menu",
+  "resumeGame": "Resume game",
+  "battleVoice": "Battle voice",
+  "audition": "Preview battle voice",
+  "loadFailed": "Couldn’t load the game. Check your connection and WebGL support.",
+  "retry": "Retry",
   "finale": "Finale",
   "synthetic": "AI-generated voices",
   "theatre": "Showcase",

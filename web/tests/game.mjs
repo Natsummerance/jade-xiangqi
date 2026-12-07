@@ -98,22 +98,47 @@ test(
         constructor(...args) {
           super(...args);
           this.addEventListener("playing", () => {
-            if (this.src.includes("/voice/"))
+            if (this.src.includes("/voice/") || this.src.includes("/cast/"))
               window.spokenLines.push(new URL(this.src).pathname);
           });
         }
       };
     });
+    const hasCast = existsSync(root + "web/dist/audio/private/cast/ink/rK.mp3");
     const hear = async (name) => {
-      const local = "/audio/private/voice/" + name + ".mp3";
-      const installed = existsSync(root + "web/dist" + local);
-      if (!installed && name.endsWith("-fall")) return;
+      if (!hasCast && name.endsWith("-fall")) return;
+      const suffix = name.slice(2) + ".mp3";
+      const exact =
+        hasCast &&
+        existsSync(root + "web/dist/audio/private/cast/ink/" + name + ".mp3");
       await p.waitForFunction(
-        (url) => window.spokenLines.includes(url),
-        installed ? local : "/audio/voice/" + name + ".mp3",
+        ({ suffix, exact, name }) =>
+          window.spokenLines.some((url) =>
+            exact
+              ? url.endsWith("/" + name + ".mp3")
+              : url.split("/").at(-1).slice(2) === suffix,
+          ),
+        { suffix, exact, name },
       );
+      if (hasCast)
+        assert.ok(
+          await p.evaluate(() =>
+            window.spokenLines.every((url) =>
+              url.startsWith("/audio/private/cast/ink/"),
+            ),
+          ),
+        );
+      await p.evaluate(() => (window.spokenLines = []));
     };
     await p.goto(base);
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#lobby .major");
+    await p.waitForSelector("#loading", { state: "detached" });
+    await p.keyboard.press("ArrowDown");
+    assert.ok(await p.locator(".paths .major:focus").count());
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("dialog.setup");
+    await click("start");
     await p.waitForSelector("canvas");
     await p.waitForSelector("#loading", { state: "detached" });
     await snap("start");

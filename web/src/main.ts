@@ -1,9 +1,19 @@
 import { chapters } from "./chronicles";
-import { openReader } from "./reader";
-import { hasLocalCast } from "./dubbing";
+import { openReader, language } from "./reader";
+import { hasLocalCast, casts } from "./dubbing";
 import { theatreCards, excerpt } from "./theatre";
 import { performanceFor } from "./performance";
 import "./style.css";
+import {
+  lobby,
+  inLobby,
+  paintLobby,
+  welcome,
+  failed,
+  menuKeys,
+  rememberLobby,
+  focusLobby,
+} from "./lobby";
 import { Table } from "./board";
 import {
   standard,
@@ -82,11 +92,12 @@ function header() {
   document.body.classList.toggle("western", !han());
   $("header").innerHTML =
     '<button class="logo" data-do="home">弈山河<i>象棋</i></button><nav>' +
-    b("home", "Swords", t("play"), "active") +
+    b("live", "Swords", t("play"), "active") +
     b("puzzles", "Mountain", t("puzzles")) +
     b("records", "ScrollText", t("records")) +
     b("culture", "BookOpen", t("culture")) +
     '</nav><div class="utilities">' +
+    tool("home", "House", "menu") +
     tool("music", prefs.music ? "Music2" : "Music") +
     tool("sound", prefs.sound ? "Volume2" : "VolumeX") +
     tool("full", document.fullscreenElement ? "Minimize" : "Maximize") +
@@ -97,6 +108,7 @@ function header() {
     tool("rotate", "RefreshCw") +
     tool("how", "CircleHelp", "how");
   $("[data-do=music]").classList.toggle("off", !prefs.music);
+  if (inLobby() && g) paintLobby(g);
 }
 function player(c: string) {
   const cpu = g.mode === "cvc" || (g.mode === "pve" && g.side !== c);
@@ -260,6 +272,8 @@ function redraw() {
   else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
 }
 async function api(action: string, params: object = {}) {
+  if (import.meta.env.VITE_STANDALONE === "1")
+    return (await import("./standalone")).standaloneApi(action, params);
   const r = await fetch("/api", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -323,11 +337,13 @@ async function perform(id: string) {
   working = true;
   dlg.close();
   try {
+    $("main").inert = false;
     table.film = true;
     table.flip = false;
     await present(board, step, king, false, mate);
   } finally {
     working = false;
+    $("main").inert = inLobby();
     table.film = film;
     table.flip = flip;
     redraw();
@@ -352,7 +368,8 @@ async function update(n: Game) {
     table.flip = g.mode === "pve" && g.side === "b";
   }
   if (review) return;
-  if (dlg.open) {
+  if (dlg.open || inLobby()) {
+    if (inLobby() && prev) paintLobby(g);
     redraw();
     rail();
     return;
@@ -406,6 +423,7 @@ async function action(a: string, data: object = {}) {
       );
     } else {
       if (a === "start" || a === "resign") dlg.close();
+      if (a === "start") lobby(false, n);
       if (a === "undo") sounds.play("undo");
       await update(n);
     }
@@ -496,6 +514,7 @@ function setup() {
           "</div>"
         : "") +
       b("start", "Swords", t("start"), "primary"),
+    "setup",
   );
 }
 function settings() {
@@ -528,6 +547,21 @@ function settings() {
       "<hr>" +
       toggle("sound", prefs.sound) +
       toggle("voice", prefs.voice) +
+      '<div class="battle-cast">' +
+      label(
+        "battleVoice",
+        select(
+          "battleVoice",
+          casts.map((n) => n.id),
+          prefs.battleVoice,
+          (id) => {
+            const n = casts.find((v) => v.id === id)!;
+            return language(n.lang) + " · " + n.name;
+          },
+        ),
+      ) +
+      tool("audition", "Play", "audition") +
+      "</div>" +
       (hasLocalCast
         ? '<small class="voice-credit">Fish Drama 3 · ' +
           t("synthetic") +
@@ -546,6 +580,7 @@ function settings() {
           Math.round(prefs.volume * 100) +
           '">',
       ),
+    "settings",
   );
 }
 function records() {
@@ -576,6 +611,7 @@ const record = (): RecordFile => ({
 });
 function view(r: RecordFile, n = 0) {
   dlg.close();
+  lobby(false, g);
   review = r;
   frame = Math.min(r.history.length, Math.max(n, 0));
   redraw();
@@ -610,9 +646,13 @@ function info() {
   );
 }
 document.addEventListener("click", async (e) => {
-  const btn = (e.target as Element).closest<HTMLButtonElement>("[data-do]");
+  const btn = (e.target as Element).closest<HTMLButtonElement>(
+    "[data-do],[data-launch]",
+  );
   if (!btn) return;
-  let [k, v] = btn.dataset.do!.split(":");
+  rememberLobby(btn);
+  let [k, v] = (btn.dataset.do || btn.dataset.launch)!.split(":");
+  if (btn.dataset.launch && k !== "music") sounds.play("select");
   if (k === "close") {
     if (page === "editor") {
       setup();
@@ -640,7 +680,16 @@ document.addEventListener("click", async (e) => {
   }
   switch (k) {
     case "home":
+      if (working) return;
+      sounds.stopVoice();
+      lobby(true, g);
+      break;
+    case "audition":
+      sounds.play("rK", true, true);
+      break;
+    case "resume":
     case "live":
+      lobby(false, g);
       review = null;
       redraw();
       rail();
@@ -855,12 +904,13 @@ dlg.addEventListener("change", (e) => {
   prefs[key] =
     el.type === "checkbox"
       ? el.checked
-      : key === "lang"
+      : key === "lang" || key === "battleVoice"
         ? el.value
         : key === "volume"
           ? +el.value / 100
           : +el.value;
   if (key === "track") prefs.music = true;
+  if (key === "battleVoice" || key === "voice") sounds.stopVoice();
   savePrefs();
   configure();
   sounds.bg();
@@ -880,9 +930,12 @@ dlg.addEventListener("click", (e) => {
       dlg.close();
   }
 });
+addEventListener("jade-track", () => {
+  if (inLobby()) paintLobby(g);
+});
 document.addEventListener("fullscreenchange", header);
 addEventListener("keydown", (e) => {
-  if (dlg.open || !table || !g) return;
+  if (dlg.open || menuKeys(e) || !table || !g) return;
   if (e.key === " " && table.busy) {
     e.preventDefault();
     sounds.stopVoice();
@@ -925,7 +978,9 @@ async function boot() {
   header();
   await update(data);
   await table.prepareStage().catch((e) => console.warn("Stage warm-up", e));
-  $("#loading").remove();
+  const direct = /^#(?:play$|history(?:\/|$)|theatre$)/.test(location.hash);
+  lobby(!direct, g);
+  welcome(direct);
   const linkedStage = () => {
     if (working || table.busy) return;
     if (location.hash === "#theatre") theatre();
@@ -949,6 +1004,8 @@ async function boot() {
   linkedStage();
   window.addEventListener("hashchange", linkedStage);
   dlg.addEventListener("close", () => {
+    if (page === "settings") sounds.stopVoice();
+    focusLobby();
     if (
       !working &&
       (location.hash === "#theatre" || /^#history(?:\/|$)/.test(location.hash))
@@ -958,12 +1015,18 @@ async function boot() {
   setInterval(tick, 500);
   let poll = false;
   setInterval(async () => {
-    if (working || table.busy || poll || document.hidden) return;
+    if (working || table.busy || poll || document.hidden || inLobby()) return;
     poll = true;
     const rev = g.rev;
     try {
       const data = await api("state", { since: g.rev });
-      if (!data.same && !working && !table.busy && rev === g.rev) {
+      if (
+        !data.same &&
+        !working &&
+        !table.busy &&
+        !inLobby() &&
+        rev === g.rev
+      ) {
         working = true;
         try {
           await update(data);
@@ -979,6 +1042,6 @@ async function boot() {
   }, 380);
 }
 boot().catch((e) => {
-  $("#loading").textContent = t("error");
+  failed();
   console.error(e);
 });
