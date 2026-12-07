@@ -49,7 +49,7 @@ test(
     t.after(() => br.close());
     const p = await br.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
-    p.setDefaultTimeout(6000);
+    p.setDefaultTimeout(13000);
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("response", (r) => {
       if (r.status() >= 400) errors.push(r.status() + " " + r.url());
@@ -84,6 +84,23 @@ test(
     await p.waitForSelector("canvas");
     await p.waitForSelector("#loading", { state: "detached" });
     await snap("start");
+    const startRev = (await api()).rev;
+    await click("settings");
+    await click("theatre");
+    assert.equal(await p.locator(".cast-card").count(), 14);
+    await snap("theatre");
+    await click("perform:hidden");
+    await p.waitForSelector('.ink-cut[data-casting="bR"]');
+    await p.keyboard.press("Space");
+    await wait("perform:check");
+    await click("perform:check");
+    await p.waitForSelector('.ink-cut[data-phase="check"]');
+    await wait("perform:check");
+    await click("close");
+    assert.equal((await api()).rev, startRev);
+    console.log(
+      "Showcase, reveal, skip and check returned to the original game",
+    );
     await click("hint");
     await p.waitForSelector("#toast.on");
     await snap("hint");
@@ -134,16 +151,20 @@ test(
     await snap("hidden");
     await p.mouse.click(290, 573);
     await p.mouse.click(294, 504);
+    const revealed = await p.locator(".ink-cut").getAttribute("data-casting");
     await wait("seek:1");
     g = await api();
     assert.equal(g.history[0].revealed, g.board[45]);
+    assert.equal(revealed, g.board[45]);
     assert.ok(g.history[0].revealed);
     await start("pvp", "flip");
     await sleep(1820);
     await p.mouse.click(290, 573);
+    const flipped = await p.locator(".ink-cut").getAttribute("data-casting");
     await wait("seek:1");
     g = await api();
     assert.equal(g.history[0].from, g.history[0].to);
+    assert.equal(flipped, g.history[0].revealed);
     assert.ok(g.history[0].revealed);
     console.log("Both hidden games OK");
     await click("new");
@@ -165,6 +186,13 @@ test(
     await click("puzzle:0");
     await p.waitForSelector("dialog", { state: "hidden" });
     assert.equal((await api()).board.filter(Boolean).length, 5);
+    // A move from another local client must also trigger the royal cut-in.
+    const mate = await api("move", { from: 28, to: 1 });
+    assert.ok(mate.history[0].check && mate.winner === "r");
+    await p.waitForSelector('.ink-cut[data-phase="check"]');
+    await wait("again");
+    await click("close");
+    console.log("Engine checkmate triggered the check scene before the result");
     await click("settings");
     for (const l of locales) {
       await p.selectOption("#lang", l);

@@ -1,108 +1,20 @@
-import { Atelier, pi, sides, type V, type Paint } from "./atelier";
+import { Atelier, pi, sides } from "./atelier";
 import type { Group } from "three";
 
-function face(s: Atelier, g: Group, mask: boolean, old: boolean) {
-  const brow: Paint = mask ? "metal" : "ink";
-  s.oval(g, "hair", [0, 0.04, -0.045], [0.239, 0.262, 0.221]);
-  s.oval(g, mask ? "ink" : "porcelain", [0, 0, 0.008], [0.222, 0.237, 0.215]);
-  s.gem(
-    g,
-    mask ? "light" : "bronze",
-    [0, -0.048, 0.221],
-    [0.024, 0.044, 0.019],
-  );
-  s.curl(
-    g,
-    mask ? "silk" : "shade",
-    [
-      [-0.053, -0.112, 0.194],
-      [0, -0.12, 0.203],
-      [0.053, -0.112, 0.194],
-    ],
-    0.008,
-  );
-  for (const d of sides) {
-    s.oval(
-      g,
-      brow,
-      [0.102 * d, 0.069, 0.209],
-      [0.097, 0.024, 0.022],
-      [0, 0.28 * d, 0.28 * d],
-    );
-    s.oval(
-      g,
-      "dark",
-      [d * 0.092, 0.018, 0.214],
-      [0.066, 0.033, 0.015],
-      [0, 0.29 * d, 0.16 * d],
-    );
-    s.oval(
-      g,
-      mask ? "fire" : "white",
-      [d * 0.091, 0.017, 0.222],
-      [0.051, 0.019, 0.014],
-      [0, 0.29 * d, 0.16 * d],
-    );
-    if (!mask)
-      s.oval(g, "ink", [d * 0.083, 0.017, 0.235], [0.018, 0.022, 0.01]);
-    s.curl(
-      g,
-      mask ? "bronze" : "hair",
-      [
-        [d * 0.184, 0.115, 0.122],
-        [d * 0.216, -0.021, 0.105],
-        [d * 0.195, -0.215, 0.112],
-        [d * 0.252, -0.29, 0.15],
-      ],
-      0.042,
-      0.002,
-    );
-    s.hoop(g, "metal", [d * 0.227, -0.07, 0.02], 0.035, 0.009);
-    s.gem(g, "jade", [0.226 * d, -0.138, 0.037], [0.025, 0.054, 0.025]);
-    if (old) {
-      s.curl(
-        g,
-        "hair",
-        [
-          [0, -0.091, 0.213],
-          [0.067 * d, -0.089, 0.219],
-          [0.141 * d, -0.133, 0.197],
-          [0.189 * d, -0.098, 0.181],
-        ],
-        0.028,
-        0.005,
-      );
-      s.curl(
-        g,
-        "hair",
-        [
-          [d * 0.094, -0.153, 0.148],
-          [d * 0.086, -0.264, 0.219],
-          [d * 0.057, -0.394, 0.225],
-          [d * 0.083, -0.485, 0.205],
-        ],
-        0.065,
-        0.002,
-      );
-    }
-  }
-  if (old) {
-    s.curl(
-      g,
-      "hair",
-      [
-        [0, -0.176, 0.159],
-        [0, -0.276, 0.214],
-        [0, -0.412, 0.252],
-        [0, -0.52, 0.211],
-      ],
-      0.083,
-      0.003,
-    );
-    s.band(g, "metal", [0, -0.335, 0.23], 0.097, 0.112, 0.032, [1, 1, 0.53]);
-  }
-}
-
+import {
+  dress,
+  diadem,
+  mandorla,
+  jadeSeal,
+  fanSilk,
+  silkStream,
+  zodiac,
+  drumArt,
+  foxTail,
+  foxEar,
+  sunChime,
+} from "./costume";
+import { portrait } from "./portrait";
 function crown(s: Atelier, head: Group) {
   if (s.sun) {
     // Mianguan, with seven bead curtains which move with the sovereign's gaze.
@@ -231,11 +143,12 @@ function scholar(s: Atelier, head: Group, right: Group, left: Group) {
       0.012,
     );
     s.gem(head, "jade", [0.23, 0.304, -0.039], [0.037, 0.037, 0.037]);
-    s.oval(head, "coat", [-0.183, 0.196, 0.056], [0.085, 0.08, 0.075]);
+
     for (let i = 0; i < 9; i++) {
       const a = (i - 4) * 0.32;
       const fan = s.joint(right, "fan" + i, [0, -0.37, 0.24]);
       fan.rotation.z = a;
+      fanSilk(s, fan, i);
       s.panel(
         fan,
         i % 2 ? "porcelain" : "white",
@@ -258,25 +171,14 @@ function scholar(s: Atelier, head: Group, right: Group, left: Group) {
       );
     }
     s.gem(right, "jade", [0, -0.372, 0.301], [0.043, 0.043, 0.032]);
-    s.curl(
-      left,
-      "silk",
-      [
-        [0, -0.36, 0.11],
-        [-0.15, -0.55, 0.073],
-        [-0.087, -0.715, -0.068],
-        [-0.18, -0.84, -0.15],
-      ],
-      0.045,
-      0.001,
-      [1.5, 1, 0.4],
-    );
+    silkStream(s, left);
   } else {
     s.band(head, "ink", [0, 0.24, -0.03], 0.336, 0.102, 0.24, [1, 1, 1]);
     s.band(head, "metal", [0, 0.122, -0.03], 0.346, 0.335, 0.033);
     s.band(head, "shade", [0, 0.358, -0.03], 0.101, 0.035, 0.106);
     s.oval(head, "jade", [0, 0.432, -0.03], [0.048, 0.048, 0.048]);
     const astrolabe = s.joint(left, "astrolabe", [0, -0.34, 0.297]);
+    zodiac(s, astrolabe);
     s.hoop(astrolabe, "metal", [0, 0, 0], 0.174, 0.015);
     s.hoop(astrolabe, "jade", [0, 0, 0], 0.141, 0.008);
     for (let i = 0; i < 8; i++) {
@@ -290,12 +192,25 @@ function scholar(s: Atelier, head: Group, right: Group, left: Group) {
       );
     }
     s.oval(astrolabe, "glow", [0, 0, 0], [0.066, 0.066, 0.066]);
+    const rosary = (a: number): [number, number, number] => [
+      0.081 * Math.sin(a),
+      -0.461 + 0.146 * Math.cos(a),
+      0.172 + 0.076 * Math.pow((1 + Math.cos(a)) * 0.5, 4),
+    ];
+    s.curl(
+      right,
+      "bronze",
+      Array.from({ length: 23 }, (_, i) => rosary((i * pi) / 11)),
+      0.004,
+      0.004,
+      undefined,
+      32,
+    );
     for (let i = 0; i < 11; i++) {
-      const a = (i * 2 * pi) / 11;
       s.oval(
         right,
         i % 2 ? "jade" : "metal",
-        [0.081 * Math.sin(a), -0.461 + 0.146 * Math.cos(a), 0.172],
+        rosary((i * 2 * pi) / 11),
         [0.027, 0.028, 0.026],
       );
     }
@@ -310,7 +225,7 @@ function footman(
   body: Group,
 ) {
   if (s.sun) {
-    s.oval(head, "coat", [0, 0.164, -0.016], [0.269, 0.198, 0.251]);
+    s.oval(head, "coat", [0, 0.188, -0.016], [0.269, 0.198, 0.251]);
     s.band(
       head,
       "metal",
@@ -336,8 +251,10 @@ function footman(
         0.046,
         0.005,
       );
-    // A festival drum and a pair of felt-tipped beaters.
-    const drum = s.joint(upper, "drum", [0, -0.01, 0.305]);
+    // A ceremonial sun drum with matching, hand-carried solar chimes.
+    const pulse = s.joint(upper, "drum", [0, 0.028, 0.296]);
+    const drum = s.joint(pulse, "drumShell");
+    drum.scale.setScalar(0.892);
     s.band(
       drum,
       "coat",
@@ -367,103 +284,15 @@ function footman(
         [0.184 * Math.cos((i * pi) / 6), 0.184 * Math.sin((i * pi) / 6), 0.11],
         [0.014, 0.014, 0.014],
       );
+    drumArt(s, drum);
     s.hoop(drum, "coat", [0, 0, 0.115], 0.096, 0.012);
     s.gem(drum, "coat", [0, 0, 0.119], [0.068, 0.068, 0.012]);
-    arms.forEach((arm, i) => {
-      const d = i * 2 - 1;
-      s.curl(
-        arm,
-        "bronze",
-        [
-          [d * 0.04, -0.434, 0.105],
-          [0, -0.351, 0.168],
-          [-d * 0.107, -0.164, 0.367],
-        ],
-        0.018,
-      );
-      s.oval(arm, "silk", [-d * 0.112, -0.159, 0.387], [0.055, 0.054, 0.055]);
-    });
+    arms.forEach((arm, i) => sunChime(s, arm, i * 2 - 1));
   } else {
-    for (const d of sides) {
-      s.panel(
-        head,
-        "porcelain",
-        [d * 0.147, 0.143, 0.015],
-        [
-          [-0.095, 0],
-          [d * 0.131, 0.268],
-          [0.088, -0.021],
-        ],
-        0.076,
-        [0.11, 0, -d * 0.06],
-      );
-      s.gem(
-        head,
-        "shade",
-        [0.189 * d, 0.23, 0.078],
-        [0.046, 0.122, 0.031],
-        [0, 0, -0.5 * d],
-      );
-      s.panel(
-        head,
-        "white",
-        [0, 0, 0.179],
-        [
-          [0, 0.095],
-          [0.218 * d, 0.145],
-          [0.199 * d, -0.045],
-          [0, -0.203],
-          [0.065 * d, -0.029],
-        ],
-        0.04,
-        [0, d * 0.34, 0],
-      );
-      s.curl(
-        head,
-        "silk",
-        [
-          [0.029 * d, 0.061, 0.229],
-          [0.109 * d, 0.106, 0.214],
-          [0.184 * d, 0.138, 0.187],
-        ],
-        0.012,
-        0.002,
-      );
-      s.gem(
-        head,
-        "fire",
-        [0.1 * d, 0.012, 0.237],
-        [0.069, 0.022, 0.009],
-        [0, 0.24 * d, 0.285 * d],
-      );
-    }
-    s.gem(head, "dark", [0, -0.106, 0.255], [0.046, 0.026, 0.017]);
+    for (const d of sides) foxEar(s, head, d);
     for (let i = -2; i <= 2; i++) {
       const tail = s.joint(body, "tail" + i, [0, 0.41, -0.154]);
-      const k = i / 2;
-      s.curl(
-        tail,
-        i % 2 ? "silk" : "porcelain",
-        [
-          [0, 0, 0],
-          [0.31 * k, 0.049, -0.27],
-          [0.493 * k, 0.375, -0.315],
-          [0.443 * k, 0.669 - 0.105 * k * k, -0.288],
-        ],
-        0.067,
-        0.091,
-      );
-      s.curl(
-        tail,
-        "white",
-        [
-          [0.443 * k, 0.645 - 0.105 * k * k, -0.288],
-          [0.512 * k, 0.838 - 0.123 * k * k, -0.391],
-          [0.594 * k, 0.946 - 0.09 * k * k, -0.328],
-        ],
-        0.093,
-        0.002,
-      );
+      foxTail(s, tail, i);
     }
     s.oval(arms[0], "glow", [-0.046, -0.253, 0.249], [0.079, 0.092, 0.079]);
     s.hoop(
@@ -479,22 +308,13 @@ function footman(
 
 export function court(s: Atelier, body: Group, kind: string) {
   const king = kind === "K",
-    aide = kind === "A",
-    common = !king && !aide;
+    aide = kind === "A";
   const upper = s.joint(body, "upper", [0, 0.66, 0]);
   const head = s.joint(upper, "head", [0, 0.61, 0.022]);
   const cape = s.joint(upper, "cape", [0, 0.401, -0.088]);
-  if (!common || s.sun)
-    s.mantle(
-      cape,
-      king ? "shade" : "coat",
-      0,
-      aide ? 0.465 : 0.398,
-      0.879,
-      0.362,
-    );
   if (king || aide) {
     const halo = s.joint(upper, "halo", [0, 0.562, -0.262]);
+    mandorla(s, halo, king);
     s.hoop(halo, "metal", [0, 0, 0], 0.402, 0.015);
     s.hoop(halo, s.sun ? "light" : "glow", [0, 0, 0], 0.429, 0.007);
     for (let j = 0; j < 16; j++) {
@@ -508,105 +328,9 @@ export function court(s: Atelier, body: Group, kind: string) {
       );
     }
   }
-  const arms: Group[] = [];
-  s.band(upper, "coat", [0, 0.199, 0], 0.193, 0.267, 0.398, [1, 1, 0.733]);
-  s.band(upper, "shade", [0, 0.405, 0], 0.194, 0.134, 0.125, [1, 1, 0.765]);
-  s.band(upper, "metal", [0, -0.008, 0], 0.216, 0.214, 0.09, [1, 1, 0.799]);
-  s.gem(upper, "jade", [0, -0.008, 0.181], [0.077, 0.063, 0.021]);
-  s.band(
-    body,
-    common ? "shade" : "coat",
-    [0, 0.382, 0],
-    common ? 0.26 : 0.346,
-    0.19,
-    0.518,
-    [1, 1, 0.78],
-  );
-  s.band(
-    body,
-    "metal",
-    [0, 0.14, 0],
-    common ? 0.268 : 0.348,
-    common ? 0.26 : 0.339,
-    0.03,
-    [1, 1, 0.78],
-  );
-  for (const d of sides) {
-    const leg = s.joint(body, "leg" + d, [d * 0.126, 0.374, 0]);
-    s.band(leg, "boot", [0, -0.163, 0], 0.082, 0.093, 0.301);
-    s.oval(leg, "ink", [0, -0.309, 0.031], [0.102, 0.064, 0.149]);
-    s.oval(leg, "bronze", [0, -0.343, 0.038], [0.104, 0.031, 0.147]);
-    s.curl(
-      upper,
-      "light",
-      [
-        [0.158 * d, 0.415, 0.133],
-        [0.108 * d, 0.32, 0.18],
-        [-0.074 * d, 0.102, 0.164],
-      ],
-      0.022,
-      0.013,
-    );
-    s.curl(
-      body,
-      "bronze",
-      [
-        [0.069 * d, 0.639, 0.151],
-        [0.103 * d, 0.363, 0.211],
-        [0.164 * d, 0.14, common ? 0.165 : 0.237],
-      ],
-      0.012,
-    );
-    const arm = s.joint(upper, "arm" + d, [d * 0.269, 0.333, 0]);
-    arms.push(arm);
-    s.oval(
-      arm,
-      "coat",
-      [d * 0.041, -0.163, 0.068],
-      [0.119, 0.221, 0.115],
-      [-0.434, 0, d * 0.161],
-    );
-    s.band(
-      arm,
-      "metal",
-      [0.061 * d, -0.263, 0.132],
-      aide ? 0.154 : 0.113,
-      0.104,
-      0.097,
-      [1, 1, 1],
-      [-0.523, 0, -d * 0.177],
-    );
-    s.oval(arm, "porcelain", [0.037 * d, -0.346, 0.185], [0.068, 0.084, 0.071]);
-    if (aide) {
-      s.band(
-        arm,
-        "silk",
-        [d * 0.064, -0.344, 0.12],
-        0.167,
-        0.132,
-        0.153,
-        [0.88, 1, 1],
-        [-0.523, 0, -d * 0.177],
-      );
-    } else {
-      for (let k = 0; k < 3; k++) {
-        s.oval(
-          arm,
-          k === 1 ? "metal" : "bronze",
-          [d * (0.059 - k * 0.014), -0.084 + k * 0.052, 0],
-          [0.157, 0.07, 0.183],
-          [0, 0, 0.253 * d],
-        );
-      }
-      s.gem(arm, "light", [d * 0.053, 0.004, 0.177], [0.047, 0.068, 0.02]);
-    }
-  }
-  if (!aide) {
-    const badge: V = [0, 0.206, 0.182];
-    s.hoop(upper, "metal", badge, 0.087, 0.017);
-    s.gem(upper, "jade", badge, [0.066, 0.077, 0.044]);
-  }
-  face(s, head, !s.sun && !aide, king);
+  const arms = dress(s, body, upper, cape, kind);
+  portrait(s, head, kind);
+  diadem(s, head, kind);
   if (king) {
     crown(s, head);
     const decree = s.joint(arms[1], "decree", [0, -0.315, 0.22]);
@@ -617,6 +341,7 @@ export function court(s: Atelier, body: Group, kind: string) {
       [0.098, 0.26, 0.051],
       [-0.245, 0, 0.24],
     );
+    jadeSeal(s, decree);
     s.gem(decree, "light", [0, 0.073, 0.04], [0.028, 0.057, 0.022]);
   } else if (aide) scholar(s, head, arms[1], arms[0]);
   else footman(s, head, upper, arms, body);

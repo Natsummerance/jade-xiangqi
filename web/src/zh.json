@@ -1,4 +1,6 @@
 {
+  "theatre": "演武场",
+  "theatreHelp": "点击角色看招式，或重播下方的特殊场面。演示不会落子。",
   "play": "对弈",
   "puzzles": "残局挑战",
   "records": "棋谱",

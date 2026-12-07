@@ -1,4 +1,6 @@
 {
+  "theatre": "Démonstrations",
+  "theatreHelp": "Choisissez un personnage ou une scène. Aucun coup ne sera joué dans votre partie.",
   "play": "Jouer",
   "puzzles": "Finales",
   "records": "Parties",

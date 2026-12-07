@@ -234,6 +234,24 @@ export function toast(text: string) {
   to = window.setTimeout(() => $("#toast").classList.remove("on"), 2800);
 }
 const music = new Audio();
+let synth: AudioContext | undefined;
+const samples = new globalThis.Map<string, AudioBuffer>();
+function prepareSounds() {
+  if (!window.AudioContext) return;
+  try {
+    const ctx = (synth ??= new AudioContext({ latencyHint: "interactive" }));
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    for (const name of ["capture", "move", "check", "flip"]) {
+      void fetch("/audio/" + name + ".mp3")
+        .then((r) => r.arrayBuffer())
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => samples.set(name, buffer))
+        .catch(() => {});
+    }
+  } catch {
+    /* Streaming audio remains available if Web Audio is unavailable. */
+  }
+}
 export const sounds = {
   ready: false,
   bg() {
@@ -247,8 +265,55 @@ export const sounds = {
     if (!music.src.endsWith(src)) music.src = src;
     if (music.paused) music.play().catch(() => {});
   },
+  swell(sun: boolean) {
+    if (!prefs.sound || !prefs.volume || !this.ready || !synth) return;
+    if (synth.state === "suspended") void synth.resume().catch(() => {});
+    const t = synth.currentTime;
+    for (const f of sun ? [92, 138, 276] : [73.42, 146.83, 220]) {
+      const v = synth.createOscillator(),
+        gain = synth.createGain();
+      v.type = "sine";
+      v.frequency.setValueAtTime(f, t);
+      v.frequency.exponentialRampToValueAtTime(
+        f * 3.98,
+        t + 0.53 / prefs.speed,
+      );
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(
+        0.058 * prefs.volume,
+        t + 0.29 / prefs.speed,
+      );
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.62 / prefs.speed);
+      v.connect(gain).connect(synth.destination);
+      v.start(t);
+      v.stop(t + 0.64 / prefs.speed);
+    }
+  },
   play(name: string, voice = false) {
     if (!(voice ? prefs.voice : prefs.sound)) return;
+    const buffer = !voice && samples.get(name);
+    if (synth?.state === "running" && buffer) {
+      const t = synth.currentTime;
+      const source = synth.createBufferSource(),
+        mix = synth.createGain();
+      source.buffer = buffer;
+      mix.gain.value = prefs.volume;
+      source.connect(mix).connect(synth.destination);
+      source.start(t);
+      if (name === "capture") {
+        const drum = synth.createOscillator(),
+          gain = synth.createGain();
+        drum.frequency.setValueAtTime(136, t);
+        drum.frequency.exponentialRampToValueAtTime(45, t + 0.119);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.32, t + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+        drum.connect(gain).connect(mix);
+        drum.start(t);
+        drum.stop(t + 0.33);
+      }
+      return;
+    }
     const audio = new Audio(
       "/audio/" + (voice ? "voice/" : "") + name + ".mp3",
     );
@@ -265,6 +330,7 @@ addEventListener(
   "pointerdown",
   () => {
     sounds.ready = true;
+    prepareSounds();
     sounds.bg();
   },
   { once: true },

@@ -1,4 +1,6 @@
 {
+  "theatre": "Exhibición",
+  "theatreHelp": "Elige un personaje o una escena. La demostración no juega ninguna pieza en tu partida.",
   "play": "Jugar",
   "puzzles": "Finales",
   "records": "Partidas",

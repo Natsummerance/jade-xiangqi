@@ -38,7 +38,9 @@ const black = {
   white: 0xf1faff,
 };
 export const sides = [-1, 1] as const;
-const ball = new T.SphereGeometry(1, 16, 10);
+const ball = new T.SphereGeometry(1, 32, 20);
+const medium = new T.SphereGeometry(1, 20, 14);
+const accent = new T.SphereGeometry(1, 13, 9);
 const bead = new T.SphereGeometry(1, 9, 6);
 const crystal = new T.OctahedronGeometry(1, 0);
 const cube = new T.BoxGeometry(1, 1, 1);
@@ -67,8 +69,8 @@ export class Atelier {
     }),
     new T.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.32,
-      metalness: 0.48,
+      roughness: 0.29,
+      metalness: 0.54,
       side: T.DoubleSide,
     }),
     new T.ShaderMaterial({
@@ -106,7 +108,7 @@ export class Atelier {
     this.table.set(g, [fresh(), fresh(), fresh()]);
     return g;
   }
-  private pour(
+  pour(
     g: T.Group,
     p: Paint,
     geo: T.BufferGeometry,
@@ -161,7 +163,21 @@ export class Atelier {
     return this.root;
   }
   oval(g: T.Group, p: Paint, at: V, r: V, ang: V = origin) {
-    this.pour(g, p, Math.max(...r) < 0.095 ? bead : ball, at, r, ang);
+    const diameter = Math.max(...r);
+    this.pour(
+      g,
+      p,
+      diameter < 0.055
+        ? bead
+        : diameter < 0.095
+          ? accent
+          : diameter < 0.174
+            ? medium
+            : ball,
+      at,
+      r,
+      ang,
+    );
   }
   gem(g: T.Group, p: Paint, at: V, r: V, ang: V = origin) {
     this.pour(g, p, crystal, at, r, ang);
@@ -182,7 +198,13 @@ export class Atelier {
     this.pour(
       g,
       p,
-      new T.TorusGeometry(r, w, 6, r > 0.18 ? 36 : 20, arc),
+      new T.TorusGeometry(
+        r,
+        w,
+        w < 0.008 ? 6 : 9,
+        r > 0.18 ? 56 : r > 0.06 ? 32 : 20,
+        arc,
+      ),
       at,
       aspect,
       angle,
@@ -202,7 +224,12 @@ export class Atelier {
     this.pour(
       g,
       p,
-      new T.CylinderGeometry(top, bottom, height, n),
+      new T.CylinderGeometry(
+        top,
+        bottom,
+        height,
+        n === 20 && Math.max(top, bottom) > 0.12 ? 42 : n,
+      ),
       at,
       aspect,
       ang,
@@ -221,7 +248,7 @@ export class Atelier {
     const path = new T.CatmullRomCurve3(points.map((v) => new T.Vector3(...v)));
     const positions: number[] = [],
       idx: number[] = [],
-      n = 6;
+      n = start > 0.023 ? 10 : start > 0.01 ? 8 : 6;
     const arc = path.getPoints(steps);
     const tangent = new T.Vector3(),
       a = new T.Vector3(),
@@ -277,7 +304,7 @@ export class Atelier {
       steps: 1,
       bevelThickness: 0.008,
       bevelSize: 0.007,
-      bevelSegments: 1,
+      bevelSegments: depth > 0.026 ? 3 : 1,
     });
     geo.translate(0, 0, -depth / 2);
     this.pour(g, p, geo, at, unit, ang);
@@ -293,8 +320,8 @@ export class Atelier {
   ) {
     const pos: number[] = [],
       idx: number[] = [],
-      n = 24,
-      m = 8;
+      n = 56,
+      m = 20;
     const edge: V[] = [];
     for (let j = 0; j <= m; j++) {
       const t = j / m;

@@ -1,4 +1,6 @@
 {
+  "theatre": "Vorführungen",
+  "theatreHelp": "Wähle eine Figur oder eine Szene aus. In deiner Partie wird dabei kein Zug ausgeführt.",
   "play": "Spielen",
   "puzzles": "Endspiele",
   "records": "Partien",

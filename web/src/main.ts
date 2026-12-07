@@ -1,3 +1,5 @@
+import { theatreCards, excerpt } from "./theatre";
+import { performanceFor } from "./performance";
 import "./style.css";
 import { Table } from "./board";
 import {
@@ -270,6 +272,58 @@ function configure() {
   table.film = prefs.film;
   table.resize();
 }
+async function present(board: Board, m: Step, king?: number, watch = false) {
+  table.show(board);
+  $("#toast").classList.remove("on");
+  $("#caption").innerHTML = table.film
+    ? b("skip", "SkipForward", t("skip"))
+    : "";
+  const plan = performanceFor(m);
+  let alarm = false;
+  await table.motion(m, () => sounds.play(m.captured ? "capture" : "move"), {
+    watch,
+    king,
+    checkTitle: t("check"),
+    cue: (event) => {
+      if (event === "voice") sounds.play(plan.voice, true);
+      if (event === "reveal") sounds.play("flip");
+      if (event === "check") {
+        sounds.play("check");
+        alarm = true;
+      }
+      if (event === "charge") sounds.swell(plan.code[0] === "r");
+    },
+  });
+  return alarm;
+}
+function theatre() {
+  page = "theatre";
+  modal(t("theatre"), theatreCards(), "wide theatre");
+}
+async function perform(id: string) {
+  if (working || table.busy) return;
+  const { board, step, king } = excerpt(id);
+  const scroll = dlg.scrollTop;
+  const { film, flip } = table;
+  working = true;
+  dlg.close();
+  try {
+    table.film = true;
+    table.flip = false;
+    await present(board, step, king);
+  } finally {
+    working = false;
+    table.film = film;
+    table.flip = flip;
+    redraw();
+    rail();
+    theatre();
+    dlg
+      .querySelector<HTMLButtonElement>('[data-do="perform:' + id + '"]')
+      ?.focus({ preventScroll: true });
+    dlg.scrollTop = scroll;
+  }
+}
 async function update(n: Game) {
   if (g && g.rev === n.rev && g.session === n.session) return;
   received = Date.now();
@@ -300,32 +354,20 @@ async function update(n: Game) {
     g.history.length === prev.history.length + 1 &&
     prev.board[m.from] === m.piece
   ) {
-    table.show(prev.board);
-    $("#toast").classList.remove("on");
-    $("#caption").innerHTML = prefs.film
-      ? b("skip", "SkipForward", t("skip"))
-      : "";
-    if (m.from !== m.to)
-      sounds.play(
-        m.piece[0] +
-          ("KABNRCP".includes(m.piece[1])
-            ? m.piece[1]
-            : ({ X: "A", Y: "N", Z: "C" } as Record<string, string>)[
-                m.piece[1]
-              ] || "P") +
-          (m.captured ? "-capture" : ""),
-        true,
-      );
+    let alarm = false;
     try {
-      await table.motion(m, () =>
-        sounds.play(m.revealed ? "flip" : m.captured ? "capture" : "move"),
+      alarm = await present(
+        prev.board,
+        m,
+        g.board.indexOf(g.turn + "K"),
+        g.mode === "cvc",
       );
     } catch (e) {
       console.warn("Animation skipped", e);
       table.film = false;
     }
     if (g.winner) sounds.play("win");
-    else if (g.check) sounds.play("check");
+    else if (g.check && !alarm) sounds.play("check");
   }
   redraw();
   rail();
@@ -449,6 +491,9 @@ function settings() {
       select("lang", Object.keys(languages), prefs.lang, (k) => languages[k]),
     ) +
       toggle("film", prefs.film, "fx") +
+      '<div class="buttons">' +
+      b("theatre", "Swords", t("theatre"), "chosen") +
+      "</div>" +
       label(
         "speed",
         select(
@@ -644,6 +689,13 @@ document.addEventListener("click", async (e) => {
         page = "editor";
         edit(draft);
       } else await action("start", { config: draft });
+      break;
+    case "theatre":
+      theatre();
+      dlg.scrollTop = 0;
+      break;
+    case "perform":
+      await perform(v);
       break;
     case "settings":
       settings();
@@ -858,7 +910,17 @@ async function boot() {
   configure();
   header();
   await update(data);
+  await table.prepareStage().catch((e) => console.warn("Stage warm-up", e));
   $("#loading").remove();
+  const linkedStage = () => {
+    if (location.hash === "#theatre" && !working && !table.busy) theatre();
+  };
+  linkedStage();
+  window.addEventListener("hashchange", linkedStage);
+  dlg.addEventListener("close", () => {
+    if (!working && location.hash === "#theatre")
+      history.replaceState(null, "", location.pathname + location.search);
+  });
   setInterval(tick, 500);
   let poll = false;
   setInterval(async () => {

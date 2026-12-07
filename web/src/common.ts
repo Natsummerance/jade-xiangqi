@@ -1,5 +1,6 @@
 export type Board = (string | null)[];
 export type Step = {
+  check?: boolean;
   from: number;
   to: number;
   piece: string;

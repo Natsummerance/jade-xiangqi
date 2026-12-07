@@ -1,3 +1,5 @@
+import { opera } from "./actors/opera";
+import { dressMaterial } from "./actors/finish";
 import * as T from "three";
 import { Atelier, pi, sides } from "./actors/atelier";
 import { court } from "./actors/court";
@@ -55,8 +57,11 @@ export function createActor(code: string): T.Group {
       });
     if (o instanceof T.Mesh) {
       o.geometry = o.geometry.clone();
-      if (!materials.has(o.material))
-        materials.set(o.material, o.material.clone());
+      if (!materials.has(o.material)) {
+        const copy = o.material.clone();
+        dressMaterial(copy, sun);
+        materials.set(o.material, copy);
+      }
       o.material = materials.get(o.material)!;
     }
   });
@@ -108,15 +113,28 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
   head.rotation.x -= 0.065 * beat + 0.134 * prep + 0.144 * impact;
   head.rotation.y -= 0.18 * sweep;
   if (k === "K" || k === "A" || k === "P") {
+    // Two distinct facial beats: gather the brows, then blink on recoil.
+    const close = fall
+      ? Math.max(impact, stagger)
+      : strike
+        ? bell(t, 0.327, 0.042) * 0.82
+        : bell(t, 0.741, 0.029);
+    for (const d of sides) {
+      const eye = links.get("eye" + d)?.object,
+        brow = links.get("brow" + d)?.object;
+      if (eye) eye.scale.y *= 1 - 0.953 * close;
+      if (brow) {
+        brow.rotation.z +=
+          d * (0.147 * gather + 0.092 * lunge - 0.15 * stagger);
+        brow.position.y += 0.008 * beat - 0.009 * prep;
+      }
+    }
     const cape = at("cape");
     cape.rotation.x +=
       0.22 * beat + 0.093 * stride + 0.327 * lunge - 0.14 * fade;
     cape.rotation.z += 0.16 * sweep;
     for (const d of sides) {
-      const leg = at("leg" + d),
-        arm = at("arm" + d);
-      leg.rotation.x += d * 0.451 * stride;
-      leg.position.y += Math.max(0, d * stride) * 0.063;
+      const arm = at("arm" + d);
       arm.rotation.x += 0.269 * d * stride;
       arm.rotation.z += d * (0.111 * beat + 0.19 * gather);
       if (k === "K") {
@@ -145,6 +163,15 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
         arm.rotation.x -= 0.645 * gather + 1.044 * lunge + 0.116 * beat;
         arm.rotation.z += d * (0.719 * gather - 0.41 * lunge);
       }
+      const elbow = links.get("elbow" + d)?.object,
+        wrist = links.get("wrist" + d)?.object;
+      if (elbow)
+        elbow.rotation.x -=
+          0.16 * beat + 0.25 * gather + 0.13 * d * stride - 0.23 * lunge;
+      if (wrist) {
+        wrist.rotation.x += 0.21 * snap + 0.17 * stride;
+        wrist.rotation.z += d * (0.13 * beat + 0.37 * lunge - 0.22 * prep);
+      }
       arm.rotation.z += d * (impact * 0.824 - stagger * 0.419);
       arm.rotation.x += stagger * 0.321;
     }
@@ -167,6 +194,7 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
       }
       body.rotation.y += 0.431 * sweep;
     }
+    opera(links, k, sun, t, phase);
   } else if (k === "B" || k === "N") {
     const horse = k === "N";
     const lift = horse ? (sun ? 0.136 : 0.196) * beat : 0.077 * beat;
@@ -186,6 +214,16 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
         0.488 * stagger;
       hind.rotation.x +=
         d * stride * (horse ? 0.622 : 0.28) + 0.166 * gather - 0.23 * stagger;
+      const knee = links.get("frontKnee" + d)?.object,
+        back = links.get("hindKnee" + d)?.object;
+      if (knee)
+        knee.rotation.x +=
+          (horse ? 0.51 : 0.17) *
+          (Math.max(0, d * stride) + gather + 0.37 * lunge);
+      if (back)
+        back.rotation.x -=
+          (horse ? 0.43 : 0.14) *
+          (Math.max(0, -d * stride) + 0.55 * gather + 0.46 * lunge);
       front.position.y += Math.max(0, d * stride) * 0.067;
       hind.position.y += Math.max(0, -d * stride) * 0.067;
       if (!horse)
@@ -214,6 +252,11 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
         at("pennant" + d).rotation.x -=
           0.127 * beat + 0.094 * stride + 0.24 * lunge;
     }
+    const beard = links.get("beard")?.object;
+    if (beard) {
+      beard.rotation.x += 0.13 * Math.sin(t * 20) + 0.34 * snap;
+      beard.rotation.z += 0.15 * sweep;
+    }
     head.rotation.x += sun ? 0.256 * stride + 0.332 * snap : 0.237 * snap;
     head.position.z += (sun ? 0.194 : 0.241) * lunge;
     body.rotation.z += sun ? 0.082 * stride : 0.061 * turn;
@@ -222,6 +265,10 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
   } else {
     body.position.y += beat * (sun ? 0.163 : 0.233);
     head.position.y += 0.082 * beat + 0.116 * gather;
+    const crest = links.get("crest")?.object,
+      incense = links.get("incense")?.object;
+    if (crest) crest.rotation.x += 0.21 * beat + 0.137 * stride + 0.31 * snap;
+    if (incense) incense.rotation.y += pi * t * (1.6 + 0.55 * prep);
     at("orb").scale.setScalar(1 + 0.49 * gather + 0.652 * lunge + 0.105 * beat);
     at("orb").position.z += 0.306 * lunge;
     if (sun) {
@@ -312,5 +359,46 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
       Math.max(0.0001, size),
     );
     fate.position.y = Math.max(0, 0.088 * impact + 0.244 * fade);
+  }
+}
+
+// Cross-fade the arrival and the anticipation on the rig, before sampling the
+// close-up camera. Slerp also avoids wobbling the fan and halo through zero.
+const arrivals = new WeakMap<
+  T.Group,
+  { p: T.Vector3; q: T.Quaternion; s: T.Vector3 }[]
+>();
+export function approachPose(root: T.Group, t: number, local: number) {
+  const blend = T.MathUtils.smoothstep(t, 0.217, 0.336);
+  if (blend >= 1) {
+    poseActor(root, local, "execute");
+    return;
+  }
+  poseActor(root, t / 0.313, "move");
+  if (blend <= 0) return;
+  const links = rigs.get(root)!.links;
+  let cache = arrivals.get(root);
+  if (!cache) {
+    cache = Array.from(links, () => ({
+      p: new T.Vector3(),
+      q: new T.Quaternion(),
+      s: new T.Vector3(),
+    }));
+    arrivals.set(root, cache);
+  }
+  let i = 0;
+  for (const { object: o } of links.values()) {
+    const a = cache[i++];
+    a.p.copy(o.position);
+    a.q.copy(o.quaternion);
+    a.s.copy(o.scale);
+  }
+  poseActor(root, local, "execute");
+  i = 0;
+  for (const { object: o } of links.values()) {
+    const a = cache[i++];
+    o.position.lerp(a.p, 1 - blend);
+    o.quaternion.slerp(a.q, 1 - blend);
+    o.scale.lerp(a.s, 1 - blend);
   }
 }

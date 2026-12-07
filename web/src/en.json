@@ -1,4 +1,6 @@
 {
+  "theatre": "Showcase",
+  "theatreHelp": "Pick a character or replay a special scene below. No moves are made in your game.",
   "play": "Play",
   "puzzles": "Endgames",
   "records": "Game library",

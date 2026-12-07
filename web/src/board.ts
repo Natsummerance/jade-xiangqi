@@ -1,7 +1,18 @@
+import { guardPose } from "./actors/opera";
+import { performanceFor, type Cue, type Direction } from "./performance";
+import { Flourish } from "./actors/crescent";
+import { StageLights } from "./actors/finish";
+import { InkCut } from "./ink";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { boardArt, face, shadow } from "./wood";
-import { createActor, poseActor, createFX, poseFX } from "./actors";
+import {
+  approachPose,
+  createActor,
+  poseActor,
+  createFX,
+  poseFX,
+} from "./actors";
 import type { Board, Step } from "./common";
 const V = T.Vector3,
   tau = Math.PI * 2;
@@ -17,6 +28,24 @@ function mesh(g: T.BufferGeometry, m: T.Material, parent: T.Object3D, y = 0) {
   o.position.y = y;
   parent.add(o);
   return o;
+}
+function release(group: T.Group) {
+  const materials = new Set<T.Material>();
+  group.traverse((o) => {
+    if (
+      o instanceof T.Mesh ||
+      o instanceof T.Points ||
+      o instanceof T.Sprite ||
+      o instanceof T.Line
+    ) {
+      o.geometry?.dispose();
+      for (const m of [o.material].flat()) materials.add(m);
+    }
+  });
+  for (const m of materials) {
+    if ("map" in m && m.map instanceof T.Texture) m.map.dispose();
+    m.dispose();
+  }
 }
 export class Table {
   scene = new T.Scene();
@@ -328,15 +357,66 @@ export class Table {
     }
     this.draw();
   }
+  // Prime both palettes and the instanced burst before the first live camera move.
+  // A small scissor keeps the hidden pass cheap while using the real framebuffer.
+  async prepareStage() {
+    if (!this.film) return;
+    const renderer = this.renderer;
+    const lights = new StageLights(this.scene, renderer, true);
+    const lead = createActor("rP"),
+      rival = createActor("bP"),
+      aura = createFX("rP");
+    const sparks = new Flourish(lead, "rP", true);
+    const group = new T.Group();
+    group.add(lead, rival, aura, sparks.root);
+    poseFX(aura, 0.68, true);
+    sparks.pose(0.68, 0.58, new V(), 0);
+    this.scene.add(group);
+    const old = renderer.getScissor(new T.Vector4());
+    const test = renderer.getScissorTest();
+    try {
+      await renderer.compileAsync(this.scene, this.camera);
+      renderer.setScissor(0, 0, 2, 2);
+      renderer.setScissorTest(true);
+      this.draw();
+    } finally {
+      renderer.setScissor(old);
+      renderer.setScissorTest(test);
+      this.scene.remove(group);
+      lights.dispose();
+      sparks.dispose();
+      release(group);
+      this.draw();
+    }
+  }
   run(ms: number, fn: (t: number) => void) {
     this.busy = true;
     this.finish = false;
     return new Promise<void>((resolve, reject) => {
-      let start = performance.now();
+      let previous: number | undefined,
+        elapsed = 0,
+        slow = 0,
+        grace = 270;
+      const film = this.renderer.domElement.classList.contains("cinemaView");
+      const initial = this.renderer.getPixelRatio();
       const tick = (now: number) => {
-        let t = this.finish
-          ? 1
-          : Math.min(1, Math.max(0, ((now - start) * this.speed) / ms));
+        const delta = previous === undefined ? 0 : Math.max(0, now - previous);
+        previous = now;
+        // A pipeline compilation must not skip the anticipation or the contact.
+        // With a backgrounded tab, always catch up to the server on resume.
+        const hold =
+          film && delta < 1000 ? Math.min(grace, Math.max(0, delta - 80)) : 0;
+        grace -= hold;
+        elapsed += delta - hold;
+        if (film) {
+          slow = delta > 29 && delta < 300 ? slow + 1 : Math.max(0, slow - 1);
+          const ratio = this.renderer.getPixelRatio();
+          if (slow >= 5 && ratio > initial * 0.66) {
+            this.renderer.setPixelRatio(Math.max(initial * 0.66, ratio * 0.81));
+            slow = 0;
+          }
+        }
+        const t = this.finish ? 1 : Math.min(1, (elapsed * this.speed) / ms);
         try {
           fn(t);
           this.draw();
@@ -389,201 +469,375 @@ export class Table {
       });
     });
   }
-  async motion(m: Step, impact: () => void) {
+  async motion(m: Step, impact: () => void, direction: Direction = {}) {
+    const plan = performanceFor(m);
     const a = this.point(m.from),
       b = this.point(m.to),
       taking = !!m.captured;
-    const token = this.pucks.getObjectByName(String(m.from))!;
+    const token = this.pucks.getObjectByName(String(m.from));
+    if (!token) throw new Error("Missing piece at " + m.from);
     const victim = taking
       ? this.pucks.getObjectByName(String(m.to))
       : undefined;
-    const cinematic = this.film && m.from !== m.to;
-    const actor = cinematic ? createActor(m.piece) : null;
-    const other = cinematic && m.captured ? createActor(m.captured) : null;
-    const fx = cinematic ? createFX(m.piece) : null;
-    const objects = [actor, other, fx].filter(Boolean) as T.Group[];
-    for (const o of objects) this.scene.add(o);
+    const cinematic = this.film;
+    const actor = cinematic ? createActor(plan.code) : null;
+    const other =
+      cinematic && plan.defender ? createActor(plan.defender) : null;
+    const fx = cinematic ? createFX(plan.casting) : null;
+    const kingIndex = direction.king ?? -1;
+    const kingToken =
+      kingIndex >= 0
+        ? this.pucks.getObjectByName(String(kingIndex))
+        : undefined;
+    const kingCode = kingIndex >= 0 ? this.board[kingIndex] : null;
+    const alarm = !!(
+      cinematic &&
+      m.check &&
+      kingToken &&
+      kingCode?.[1] === "K"
+    );
+    const king = alarm ? createActor(kingCode!) : null;
+    const ward = alarm ? createFX(kingCode!) : null;
+    const flourish = actor ? new Flourish(actor, plan.casting, taking) : null;
+    const objects = [actor, other, fx, flourish?.root, king, ward].filter(
+      Boolean,
+    ) as T.Group[];
+    for (const o of objects) {
+      this.scene.add(o);
+      o.visible = false;
+    }
+    const head = actor?.getObjectByName("head");
     const delta = b.clone().sub(a),
-      length = delta.length(),
-      axis = delta.normalize();
+      length = delta.length();
+    const axis = length > 0 ? delta.normalize() : new V(0, 0, 1);
     const heading = Math.atan2(axis.x, axis.z),
       side = heading > 0 ? -1 : 1;
-    const wide = [m.piece, m.captured].filter(
-      (piece) => piece && "BN".includes(piece[1]),
+    const wide = [plan.casting, plan.defender].filter(
+      (c) => c && "BN".includes(c[1]),
     ).length;
-    const gap = 1.108 + 0.201 * wide;
+    const gap = 1.133 + 0.206 * wide;
     const replacement = m.revealed ? this.coin(m.revealed) : null;
     if (replacement) {
       this.pucks.add(replacement);
       replacement.visible = false;
-      replacement.position.copy(b);
     }
     let struck = false;
-    const fly = m.piece[1] === "N" ? 0.61 : m.piece[1] === "R" ? 0.025 : 0.103;
+    const played = new Set<Cue>();
+    const cue = (n: Cue) => {
+      if (!played.has(n)) {
+        played.add(n);
+        direction.cue?.(n);
+      }
+    };
+    const fly =
+      plan.casting[1] === "N" ? 0.57 : plan.casting[1] === "R" ? 0.025 : 0.103;
     const home = this.eye.clone().sub(this.aim);
-    const homePitch = Math.atan2(home.y, home.z);
+    const startPitch =
+      this.angle === 0 ? Math.PI / 2 - 0.001 : Math.atan2(home.y, home.z);
     const homeDistance = home.length();
     const pos = new V(),
       look = new V(),
       target = new V(),
       framing = new V(),
       close = new V();
-    const startPitch = this.angle === 0 ? Math.PI / 2 - 0.001 : homePitch;
-    const frame = this.el.getBoundingClientRect();
-    const canvas = this.renderer.domElement;
-    const width = window.innerWidth,
-      height = window.innerHeight;
-    const fit = Math.max(1, (taking ? 1.03 : 0.857) / (width / height));
+    const frame = this.el.getBoundingClientRect(),
+      canvas = this.renderer.domElement;
+    const width = innerWidth,
+      height = innerHeight,
+      aspect = width / height;
+    const fit = Math.max(1, (taking ? 1.065 : 0.811) / aspect);
     const dpr = this.renderer.getPixelRatio();
+    const layer = cinematic ? new InkCut(plan.casting, width, height) : null;
+    const lights = cinematic
+      ? new StageLights(this.scene, this.renderer, plan.casting[0] === "r")
+      : null;
     if (cinematic) {
-      // Preserve the projection of the resting board as we expand the render area.
-      // The player and the contact point then travel to the centre of the viewport.
       document.body.classList.add("cinema");
       document.body.append(canvas);
       canvas.classList.add("cinemaView");
-      this.renderer.setPixelRatio(Math.min(1.5, dpr));
+      this.renderer.setPixelRatio(
+        Math.min(1.5, dpr, Math.sqrt(3400000 / (width * height))),
+      );
       this.renderer.setSize(width, height, false);
     }
+    // One clock covers the reveal, main performance and alarm. One skip releases all three.
+    const turn = cinematic ? plan.turn : replacement ? 280 : 0;
+    const play = cinematic ? plan.duration - plan.turn : 330;
+    const end = turn + play,
+      total = end + (alarm ? 1370 : 0);
+    const camera = (
+      zoom: number,
+      at: T.Vector3,
+      yaw: number,
+      pitch: number,
+      distance: number,
+      offsetX = 0,
+      offsetY = 0,
+      bank = 0,
+    ) => {
+      this.camera.setViewOffset(
+        T.MathUtils.lerp(frame.width, width, zoom),
+        T.MathUtils.lerp(frame.height, height, zoom),
+        -frame.x * (1 - zoom) - width * offsetX,
+        -frame.y * (1 - zoom) - height * offsetY,
+        width,
+        height,
+      );
+      framing.lerpVectors(this.aim, at, zoom);
+      pitch = T.MathUtils.lerp(startPitch, pitch, zoom);
+      close
+        .set(
+          Math.cos(pitch) * Math.sin(yaw * zoom),
+          Math.sin(pitch),
+          Math.cos(pitch) * Math.cos(yaw * zoom),
+        )
+        .multiplyScalar(T.MathUtils.lerp(homeDistance, distance, zoom));
+      this.camera.position.copy(framing).add(close);
+      this.camera.lookAt(framing);
+      this.camera.rotateZ(bank);
+    };
     try {
       await this.run(
-        cinematic ? (taking ? 2380 : 1680) : m.revealed ? 570 : 330,
-        (t) => {
-          // A brief hold on contact leaves enough time to read the answer and the recoil.
+        direction.watch ? Math.min(2400 * this.speed, total) : total,
+        (progress) => {
+          const ms = total * progress;
+          const skipped = this.finish;
+          const q = turn ? smooth(ms / turn) : 1;
+          if (replacement) {
+            const f = smooth((q - 0.045) / 0.83);
+            token.visible = f < 0.5;
+            replacement.visible = !token.visible;
+            token.children[0].rotation.z = f * Math.PI;
+            replacement.children[0].rotation.z = (f - 1) * Math.PI;
+            const rise = Math.sin(Math.PI * f) * 0.471;
+            token.position.copy(a).y = rise;
+            replacement.position.copy(a).y = rise;
+            if (f >= 0.5 && !skipped) cue("reveal");
+          }
+          if (ms < turn) {
+            if (cinematic) {
+              const z = 0.54 * smooth(q);
+              camera(z, a, 0, 0.989, 10);
+              lights?.apply(a, 0, z, Math.sin(q * Math.PI) * 0.5, 0);
+            }
+            return;
+          }
+          if (!skipped) cue("voice");
+          let t = Math.max(0, Math.min(1, (ms - turn) / play));
           if (cinematic && taking)
-            t -= 0.61 * (t - 0.65) * Math.exp(-(((t - 0.65) / 0.075) ** 2));
+            t -= 0.84 * (t - 0.65) * Math.exp(-(((t - 0.65) / 0.047) ** 2));
+          const disc = replacement || token;
           const p = smooth((t - 0.1) / 0.565),
             arc = Math.sin(p * Math.PI);
           const hit = smooth((t - 0.487) / 0.157);
           const recoil = smooth((t - 0.643) / 0.133);
           const land = smooth((t - 0.72) / 0.224);
           const approach = smooth((t - 0.085) / 0.438);
-          const flash = Math.exp(-(((t - 0.657) / 0.04) ** 2));
-          const power = smooth(t / 0.16) * (1 - smooth((t - 0.797) / 0.18));
+          const flash = Math.exp(-(((t - 0.654) / 0.017) ** 2));
+          const power = smooth(t / 0.158) * (1 - smooth((t - 0.797) / 0.18));
           pos.lerpVectors(a, b, p);
           target.copy(b);
           if (cinematic && taking) {
-            // Approach the front of the defender before committing the final step.
-            // Even on adjacent intersections there must be room for both silhouettes.
             const brace = (0.113 + 0.049 * wide) * smooth((t - 0.113) / 0.285);
-            const distance = gap + brace - (0.284 - 0.034 * wide) * hit;
             const remaining =
-              (length * (1 - approach) + distance * approach) * (1 - land);
+              (length * (1 - approach) +
+                (gap + brace - (0.284 - 0.034 * wide) * hit) * approach) *
+              (1 - land);
             pos.copy(b).addScaledVector(axis, -remaining);
             target.addScaledVector(axis, brace + 0.457 * recoil);
           }
           const elevation =
             (cinematic && taking ? Math.sin(approach * Math.PI) : arc) * fly;
+          if (cinematic && taking && t >= 0.394 && !skipped) cue("charge");
           if (t >= 0.65 && !struck) {
             struck = true;
             impact();
           }
-          token.position.copy(pos);
-          if (actor && fx) {
-            token.children[0].scale.setScalar(Math.max(0.001, 1 - power));
+          disc.position.copy(pos);
+          if (actor && fx && flourish && lights && layer) {
+            const alert = alarm && ms >= end;
+            actor.visible =
+              fx.visible =
+              flourish.root.visible =
+                !alert && power > 0.001;
+            disc.children[0].scale.setScalar(Math.max(0.001, 1 - power));
             if (victim) {
-              victim.children[0].scale.setScalar(1 - smooth(t / 0.182));
+              victim.children[0].scale.setScalar(
+                1 - smooth((t - (other ? 0 : 0.63)) / (other ? 0.182 : 0.14)),
+              );
               victim.position.copy(target);
               victim.scale.setScalar(1 - smooth((t - 0.668) / 0.242));
+            }
+            if (other) other.visible = !alert && t < 0.95;
+            if (king && ward && kingToken) {
+              king.visible = ward.visible = alert;
+              if (alert) {
+                if (!skipped) cue("check");
+                const u = (ms - end) / (total - end);
+                const reveal =
+                  smooth(u / 0.17) * (1 - smooth((u - 0.768) / 0.232));
+                const climax = Math.exp(-(((u - 0.254) / 0.101) ** 2));
+                const k = kingToken.position;
+                kingToken.children[0].scale.setScalar(
+                  Math.max(0.001, 1 - reveal),
+                );
+                king.position.copy(k);
+                king.scale.setScalar(reveal);
+                king.rotation.y = kingCode === "rK" ? -0.23 : 0.19;
+                poseActor(king, u * 0.845, "move");
+                const upper = king.getObjectByName("upper")!,
+                  face = king.getObjectByName("head")!;
+                upper.rotation.y -= 0.33 * (1 - u);
+                face.rotation.y += 0.314 * (1 - u);
+                face.rotation.x +=
+                  0.22 -
+                  0.41 * smooth(u / 0.321) +
+                  0.126 * smooth((u - 0.6) / 0.34);
+                for (const d of [-1, 1]) {
+                  king.getObjectByName("arm" + d)!.rotation.z +=
+                    d * 0.33 * reveal;
+                }
+                ward.position.copy(k);
+                poseFX(ward, u, false);
+                ward.scale.set(
+                  1.28 + 0.38 * climax,
+                  0.48,
+                  1.28 + 0.38 * climax,
+                );
+                const vertical = aspect < 0.9;
+                look.copy(k).y = 1.027 + 0.098 * climax;
+                const z = smooth(u / 0.159) * (1 - smooth((u - 0.731) / 0.269));
+                const yaw = king.rotation.y + 0.68 - u * 0.89;
+                camera(
+                  z,
+                  look,
+                  yaw,
+                  0.094 + 0.17 * u,
+                  Math.max(1, 0.69 / aspect) *
+                    (10.57 + 1.41 * u - 2.42 * climax),
+                  vertical ? 0 : 0.143 * z,
+                  vertical ? -0.108 * z : 0,
+                  -0.07 * z,
+                );
+                lights.apply(k, yaw, z, climax, 0.75 * z);
+                layer.paint(
+                  1,
+                  u,
+                  climax * 0.52,
+                  direction.checkTitle || "CHECK",
+                  false,
+                  true,
+                );
+                return;
+              }
             }
             actor.position.copy(pos).y += elevation;
             actor.scale.setScalar(power);
             actor.rotation.y = heading + (taking ? side * 0.315 * power : 0);
-            if (taking && t > 0.278)
-              poseActor(actor, (t - 0.278) / 0.672, "execute");
-            else poseActor(actor, taking ? t / 0.278 : t, "move");
+            const local = taking
+              ? Math.max(0, Math.min(1, (t - 0.278) / 0.672))
+              : t;
+            if (taking) approachPose(actor, t, local);
+            else poseActor(actor, t, "move");
             if (other) {
               other.position.copy(target).y +=
-                0.127 * Math.sin(Math.PI * smooth((t - 0.65) / 0.227));
+                0.143 * Math.sin(Math.PI * smooth((t - 0.65) / 0.227));
               other.scale.setScalar(smooth(t / 0.182));
               other.rotation.y = heading + Math.PI - side * 0.365 * power;
-              poseActor(other, (t - 0.646) / 0.299, "death");
+              poseActor(other, (t - 0.65) / 0.299, "death");
+              guardPose(other, t);
             }
             fx.position.copy(pos);
             fx.rotation.y = heading;
             poseFX(fx, t, taking);
-            // Orbit over the near shoulder for a move. Frame both figures broadside on contact.
-            const zoom = smooth(t / 0.262) * (1 - smooth((t - 0.752) / 0.248));
-            const viewHeight = T.MathUtils.lerp(frame.height, height, zoom);
-            const viewWidth = T.MathUtils.lerp(frame.width, width, zoom);
-            this.camera.setViewOffset(
-              viewWidth,
-              viewHeight,
-              -frame.x * (1 - zoom),
-              -frame.y * (1 - zoom),
-              width,
-              height,
-            );
-            const yaw =
-              heading + side * (taking ? 1.074 + 0.687 * t : 0.472 + 0.753 * t);
+            flourish.pose(t, local, taking ? b : pos, heading);
+            const u = plan.portrait
+              ? Math.max(0, Math.min(1, (t - 0.185) / 0.263))
+              : 0;
+            const cut = smooth(u / 0.151) * (1 - smooth((u - 0.801) / 0.199));
+            const z =
+              (turn ? 0.54 + 0.46 * smooth(t / 0.241) : smooth(t / 0.262)) *
+              (1 - smooth((t - 0.752) / 0.248));
+            let yaw =
+              heading + side * (taking ? 1.074 + 0.687 * t : 0.308 + 0.818 * t);
             look.copy(pos);
             if (taking)
               look.addScaledVector(
                 axis,
                 Math.min(1.39, pos.distanceTo(target)) * 0.477 * (1 - land),
               );
-            look.y += 0.745 + elevation * (taking ? 0.524 : 0.823);
-            const pitch = T.MathUtils.lerp(
-              startPitch,
-              taking ? 0.536 - 0.157 * hit : 0.623 - 0.172 * p,
-              zoom,
-            );
-            const cinematicDistance =
+            look.y += 0.81 + elevation * (taking ? 0.524 : 0.823);
+            let pitch = taking ? 0.5 - 0.183 * hit : 0.496 - 0.157 * p;
+            let distance =
               fit *
               (taking
-                ? 15.5 + 0.893 * wide - 1.44 * hit + 1.012 * recoil
-                : 12.62 + 0.7 * arc);
-            const distance = T.MathUtils.lerp(
-              homeDistance,
-              cinematicDistance,
-              zoom,
-            );
-            framing.lerpVectors(this.aim, look, zoom);
-            close
-              .set(
-                Math.cos(pitch) * Math.sin(yaw * zoom),
-                Math.sin(pitch),
-                Math.cos(pitch) * Math.cos(yaw * zoom),
-              )
-              .multiplyScalar(distance);
+                ? 14.7 + 0.89 * wide - 1.05 * hit + 0.97 * recoil
+                : 11.48 + 0.64 * arc);
             if (taking) {
-              framing.y += Math.sin(t * 182) * flash * 0.047;
-              close.multiplyScalar(1 - 0.046 * flash);
+              // Impact motion runs on the unwarped clock, independent of the held poses.
+              const dt = ms - turn - play * 0.65;
+              const jolt = dt >= 0 ? Math.exp(-dt / 82) : 0;
+              look.y += Math.sin(dt * 0.074) * jolt * 0.059;
+              look.addScaledVector(axis, 0.055 * jolt * Math.sin(dt * 0.093));
+              distance *= 1 - 0.069 * flash;
             }
-            this.camera.position.copy(framing).add(close);
-            this.camera.lookAt(framing);
-          } else {
-            token.position.y = elevation;
-            if (victim) victim.scale.setScalar(1 - smooth((t - 0.57) / 0.3));
-          }
-          if (replacement) {
-            const q = smooth(
-              (t - (cinematic ? 0.76 : 0.4)) / (cinematic ? 0.24 : 0.6),
+            if (cut > 0 && head) {
+              const eye = head.getWorldPosition(new V());
+              eye.y -= 0.041;
+              look.lerp(eye, cut);
+              yaw = T.MathUtils.lerp(
+                yaw,
+                actor.rotation.y + side * (0.51 - 0.475 * u),
+                cut,
+              );
+              pitch = T.MathUtils.lerp(pitch, 0.048 + 0.092 * u, cut);
+              distance = T.MathUtils.lerp(
+                distance,
+                (("RNB".includes(plan.casting[1]) ? 5.82 : 4.44) - 0.94 * u) *
+                  Math.max(1, 0.95 / aspect),
+                cut,
+              );
+              // Let the foreground shoulder leave through the same screen edge it
+              // entered. It remains part of the shot throughout the camera move.
+              if (other) {
+                const slide = -side * cut * cut * (0.82 + 0.29 * wide);
+                other.position.x += Math.cos(yaw) * slide;
+                other.position.z -= Math.sin(yaw) * slide;
+              }
+            }
+            const vertical = aspect < 0.9;
+            camera(
+              z,
+              look,
+              yaw,
+              pitch,
+              distance,
+              vertical ? 0 : 0.136 * cut,
+              vertical ? -0.125 * cut : 0,
+              0.083 * cut + side * flash * 0.054,
             );
-            token.visible = q < 0.5;
-            replacement.visible = !token.visible;
-            token.children[0].rotation.z = q * Math.PI;
-            replacement.children[0].rotation.z = (q - 1) * Math.PI;
-            replacement.position.y = 0.38 * Math.sin(q * Math.PI);
+            lights.apply(pos, yaw, z, flash, cut);
+            layer.paint(
+              t,
+              u,
+              taking ? flash : 0,
+              "",
+              !!m.revealed,
+              plan.portrait,
+            );
+          } else {
+            disc.position.y = elevation;
+            if (victim) victim.scale.setScalar(1 - smooth((t - 0.57) / 0.3));
           }
         },
       );
     } finally {
+      layer?.dispose();
+      lights?.dispose();
+      flourish?.dispose();
       for (const o of objects) {
         this.scene.remove(o);
-        o.traverse((c) => {
-          if (
-            c instanceof T.Mesh ||
-            c instanceof T.Points ||
-            c instanceof T.Sprite ||
-            c instanceof T.Line
-          ) {
-            c.geometry?.dispose();
-            for (const m of [c.material].flat()) {
-              m.map?.dispose();
-              m.dispose();
-            }
-          }
-        });
+        release(o);
       }
       if (cinematic) {
         this.camera.clearViewOffset();

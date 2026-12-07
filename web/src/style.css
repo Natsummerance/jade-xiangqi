@@ -1222,3 +1222,108 @@ header,
     opacity: 1;
   }
 }
+.ink-cut {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  filter: none;
+}
+dialog.theatre {
+  width: min(94vw, 1030px);
+}
+.theatre .modalHead {
+  margin: 0 0 12px;
+}
+.theatre-note {
+  margin: 0 0 17px;
+}
+.cast-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 0.65vw, 10px);
+}
+button.cast-card {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 1px solid #906b37;
+  background: #213236;
+  overflow: hidden;
+  color: #ffefc4;
+  border-radius: 4px;
+  box-shadow: 0 3px 5px #3e230f32;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.cast-card > span {
+  display: block;
+}
+.cast-card > span > span {
+  display: block;
+  aspect-ratio: 280/365;
+  background: url(/art/company.webp) no-repeat;
+  background-size: 700% 200%;
+  transition: transform 0.3s;
+}
+.cast-card i {
+  position: absolute;
+  font:
+    clamp(17px, 2.2vw, 28px) Brush,
+    serif;
+  top: 0;
+  left: 5px;
+  z-index: 1;
+  color: #fff3ca;
+  text-shadow: 1px 2px 1px #20110d;
+}
+.cast-card strong {
+  display: block;
+  position: relative;
+  background: linear-gradient(110deg, #711a15, #a33219);
+  padding: 0.52em 0.2em;
+  font-size: clamp(11px, 1.18vw, 15px);
+  font-weight: 600;
+  border-top: 1px solid #deb776;
+  overflow-wrap: anywhere;
+}
+.cast-card.camp-b strong {
+  background: linear-gradient(120deg, #102945, #08655e);
+}
+.cast-card:hover:not(:disabled),
+.cast-card:focus-visible {
+  color: #fff3ca;
+  transform: translateY(-3px);
+  box-shadow: 0 4px 10px #371d146b;
+  outline: 2px solid #d4a753;
+  outline-offset: 1px;
+}
+.cast-card:hover > span > span,
+.cast-card:focus-visible > span > span {
+  transform: scale(1.09);
+}
+.excerpts {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.excerpts button {
+  min-width: min(110px, 100%);
+}
+@media (max-width: 720px) {
+  .cast-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cast-card:nth-child(8) {
+    grid-column: 1;
+  }
+  .theatre-note {
+    font-size: 13px;
+  }
+  .excerpts button {
+    min-width: 28%;
+    font-size: 13px;
+  }
+}

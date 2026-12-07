@@ -1,9 +1,32 @@
+import {
+  kingfisher,
+  heavens,
+  enamel,
+  bird,
+  plume as feather,
+  celestial,
+  stars,
+} from "./oracles";
+import {
+  throne,
+  brow,
+  carapace,
+  wheel,
+  beard,
+  lionMane,
+  banner,
+  lacquer,
+  tower,
+} from "./procession";
 import { Atelier, pi, sides } from "./atelier";
 import type { Group } from "three";
 
 function guardian(s: Atelier, g: Group) {
   // A temple-lion mask with scalloped mane, or a jade tortoise with a tiered pavilion.
   const lion = s.sun;
+  brow(s, g);
+  beard(s, g);
+  if (lion) lionMane(s, g);
   s.oval(g, lion ? "coat" : "silk", [0, 0, 0], [0.304, 0.283, 0.243]);
   for (const d of sides) {
     if (lion) {
@@ -86,6 +109,9 @@ function guardian(s: Atelier, g: Group) {
 }
 function carriage(s: Atelier, body: Group) {
   const upper = s.joint(body, "upper", [0, 0.473, 0]);
+  throne(s, upper);
+  carapace(s, upper);
+  lacquer(s, upper);
   s.block(upper, "bronze", [0, -0.086, 0], [0.74, 0.128, 0.893]);
   s.block(upper, "coat", [0, -0.014, 0], [0.708, 0.095, 0.862]);
   for (const d of sides) {
@@ -95,6 +121,7 @@ function carriage(s: Atelier, body: Group) {
         0.223,
         0.268 * f,
       ]);
+      wheel(s, hub, d);
       s.hoop(hub, "ink", [0, 0, 0], 0.183, 0.041, [0, pi / 2, 0]);
       s.hoop(hub, "metal", [d * 0.035, 0, 0], 0.181, 0.015, [0, pi / 2, 0]);
       s.band(
@@ -121,38 +148,7 @@ function carriage(s: Atelier, body: Group) {
       const silk = s.joint(upper, "pennant" + d, [d * 0.246, 0.092, -0.29]);
       s.band(silk, "bronze", [0, 0.472, 0], 0.022, 0.012, 0.998);
       s.gem(silk, "light", [0, 1.008, 0], [0.041, 0.084, 0.041]);
-      s.panel(
-        silk,
-        "coat",
-        [0, 0.932, 0],
-        [
-          [0, 0],
-          [d * 0.239, -0.025],
-          [d * 0.199, -0.328],
-          [d * 0.273, -0.565],
-          [d * 0.045, -0.455],
-          [0, -0.458],
-        ],
-        0.016,
-        [0, d * 0.312, 0],
-      );
-      s.curl(
-        silk,
-        "metal",
-        [
-          [0, 0.892, 0.021],
-          [d * 0.132, 0.881, -0.012],
-          [d * 0.206, 0.863, -0.045],
-        ],
-        0.012,
-      );
-      s.gem(
-        silk,
-        "light",
-        [d * 0.112, 0.701, -0.006],
-        [0.055, 0.111, 0.018],
-        [0, d * 0.312, 0],
-      );
+      banner(s, silk, d);
     }
   }
   s.oval(upper, "shade", [0, 0.143, -0.05], [0.368, 0.248, 0.394]);
@@ -187,40 +183,7 @@ function carriage(s: Atelier, body: Group) {
           [0.066, 0.13, 0.013],
         );
       }
-      s.band(
-        upper,
-        "jade",
-        [0, y + 0.143, -0.096],
-        0.478 - i * 0.086,
-        0.437 - i * 0.075,
-        0.037,
-        [1, 1, 1],
-        [0, pi / 4, 0],
-        4,
-      );
-      s.band(
-        upper,
-        "ink",
-        [0, y + 0.223, -0.096],
-        0.461 - i * 0.082,
-        0.179 - i * 0.057,
-        0.139,
-        [1, 1, 1],
-        [0, pi / 4, 0],
-        4,
-      );
-      for (const d of sides)
-        for (const f of sides)
-          s.gem(
-            upper,
-            "metal",
-            [
-              d * (0.321 - 0.064 * i),
-              0.177 + y,
-              f * (0.321 - 0.064 * i) - 0.096,
-            ],
-            [0.027, 0.061, 0.032],
-          );
+      tower(s, upper, i, y);
     }
     s.gem(upper, "metal", [0, 0.997, -0.096], [0.103, 0.161, 0.103]);
     s.oval(upper, "glow", [0, 1.134, -0.096], [0.044, 0.044, 0.044]);
@@ -237,6 +200,9 @@ function carriage(s: Atelier, body: Group) {
 function cauldron(s: Atelier, body: Group) {
   const upper = s.joint(body, "upper", [0, 0.392, 0]);
   const head = s.joint(upper, "head", [0, 0.679, 0]);
+  enamel(s, upper, body);
+  if (s.sun) bird(s, head);
+  else celestial(s, upper);
   for (let i = 0; i < 3; i++) {
     const a = (i * pi * 2) / 3,
       x = Math.sin(a),
@@ -280,15 +246,16 @@ function cauldron(s: Atelier, body: Group) {
   }
   const orb = s.joint(head, "orb", [
     0,
-    s.sun ? 0.017 : 0.008,
-    s.sun ? 0.291 : 0,
+    s.sun ? -0.067 : 0.008,
+    s.sun ? 0.339 : 0,
   ]);
+  if (!s.sun) heavens(s, orb, upper);
   s.oval(orb, "glow", [0, 0, 0], [0.134, 0.134, 0.134]);
   s.gem(orb, "fire", [0, 0, 0.061], [0.111, 0.16, 0.083]);
   if (s.sun) {
     s.oval(head, "coat", [0, -0.092, 0], [0.184, 0.294, 0.185], [-0.224, 0, 0]);
     s.oval(head, "silk", [0, 0.148, 0.061], [0.139, 0.149, 0.154]);
-    s.gem(head, "metal", [0, 0.14, 0.211], [0.086, 0.076, 0.139], [0.28, 0, 0]);
+    kingfisher(s, head);
     for (const d of sides) {
       s.oval(head, "dark", [d * 0.084, 0.18, 0.171], [0.04, 0.032, 0.026]);
       s.oval(head, "fire", [d * 0.087, 0.181, 0.192], [0.024, 0.021, 0.01]);
@@ -313,33 +280,7 @@ function cauldron(s: Atelier, body: Group) {
           -0.052 * k,
         ]);
         plume.rotation.z = -d * (0.407 + k * 1.502);
-        const L = 0.616 - 0.192 * k;
-        s.panel(
-          plume,
-          i % 2 ? "coat" : "silk",
-          [0, 0, 0],
-          [
-            [0, 0],
-            [-0.08, L * 0.46],
-            [-0.046, L * 0.795],
-            [0.068 * d, L],
-            [0.085, L * 0.421],
-            [0.026, 0],
-          ],
-          0.029,
-        );
-        s.curl(
-          plume,
-          "light",
-          [
-            [0, 0.033, 0.024],
-            [0, L * 0.53, 0.025],
-            [d * 0.055, L * 0.96, 0.022],
-          ],
-          0.011,
-          0.001,
-        );
-        s.gem(plume, "metal", [0, L * 0.463, 0.025], [0.033, 0.072, 0.012]);
+        feather(s, plume, d, i);
       }
     }
     for (let i = -2; i <= 2; i++)
@@ -358,6 +299,7 @@ function cauldron(s: Atelier, body: Group) {
   } else {
     for (let i = 0; i < 3; i++) {
       const gyre = s.joint(head, "gyre" + i, [0, 0, 0]);
+      stars(s, gyre, i);
       s.hoop(
         gyre,
         i === 1 ? "jade" : "metal",
