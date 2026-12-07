@@ -302,6 +302,10 @@ async function present(
     ? b("skip", "SkipForward", t("skip"))
     : "";
   const plan = performanceFor(m);
+  const lost =
+    m.captured?.[1] === "K" ? m.captured : mate ? board[king ?? -1] : null;
+  sounds.primeVoice(plan.voice);
+  if (lost) sounds.primeVoice(lost + "-fall");
   let alarm = false;
   await table.motion(m, () => sounds.play(m.captured ? "capture" : "move"), {
     watch,
@@ -315,10 +319,7 @@ async function present(
         sounds.play("check");
         alarm = true;
       }
-      if (event === "fall") {
-        const lost = m.captured?.[1] === "K" ? m.captured : board[king ?? -1];
-        if (lost) sounds.play(lost + "-fall", true);
-      }
+      if (event === "fall" && lost) sounds.play(lost + "-fall", true);
       if (event === "shatter") sounds.chimes();
       if (event === "charge") sounds.swell(plan.code[0] === "r");
     },
@@ -457,7 +458,19 @@ function pick(i: number) {
   }
   selected = i !== selected && g.legal.some(([f]) => i === f) ? i : -1;
   hint = null;
-  if (selected !== -1) sounds.play("select");
+  if (selected !== -1) {
+    sounds.play("select");
+    const piece = g.board[selected];
+    if (piece && !piece.endsWith("?")) {
+      const { casting } = performanceFor({
+        piece,
+        from: selected,
+        to: selected,
+      });
+      sounds.primeVoice(casting);
+      sounds.primeVoice(casting + "-capture");
+    }
+  }
   redraw();
 }
 function result() {
@@ -893,6 +906,18 @@ document.addEventListener("click", async (e) => {
       break;
   }
 });
+function primeShowcase(e: Event) {
+  const id = (e.target as Element)
+    .closest<HTMLButtonElement>("[data-do^='perform:']")
+    ?.dataset.do?.slice(8);
+  if (!id || page !== "theatre") return;
+  const demo = excerpt(id);
+  sounds.primeVoice(performanceFor(demo.step).voice);
+  if (demo.mate && demo.king !== undefined)
+    sounds.primeVoice(demo.board[demo.king] + "-fall");
+}
+for (const trigger of ["pointerover", "focusin"])
+  dlg.addEventListener(trigger, primeShowcase);
 dlg.addEventListener("change", (e) => {
   const el = e.target as HTMLInputElement;
   if (page === "editor") {

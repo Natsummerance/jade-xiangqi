@@ -241,6 +241,10 @@ export function toast(text: string) {
 }
 const music = new Audio();
 let spoken: HTMLAudioElement | undefined;
+// Start network I/O while a piece is selected, without playing anything
+// until the choreographed cue. Keep just a few recent short clips.
+const standby = new globalThis.Map<string, HTMLAudioElement>();
+
 let synth: AudioContext | undefined;
 let bufferedVoice: AudioBufferSourceNode | undefined;
 const samples = new globalThis.Map<string, AudioBuffer>();
@@ -263,6 +267,18 @@ function prepareSounds() {
 export const sounds = {
   ready: false,
   reading: false,
+  primeVoice(name: string) {
+    if (!prefs.voice || !prefs.volume || this.reading) return;
+    const url = lineUrl(name, prefs.battleVoice);
+    if (!url || standby.has(url)) return;
+    const audio = new Audio(url);
+    audio.preload = "auto";
+    audio.onerror = () => {
+      if (standby.get(url) === audio) standby.delete(url);
+    };
+    if (standby.size >= 8) standby.delete(standby.keys().next().value!);
+    standby.set(url, audio);
+  },
   stopVoice() {
     bufferedVoice?.stop();
     bufferedVoice = undefined;
@@ -363,8 +379,9 @@ export const sounds = {
       ? lineUrl(name, prefs.battleVoice)
       : "/audio/" + name + ".mp3";
     if (!url || (voice && this.reading)) return;
-    const audio = new Audio(url);
+    const audio = (voice && standby.get(url)) || new Audio(url);
     if (voice) {
+      standby.delete(url);
       this.stopVoice();
       spoken = audio;
     }
