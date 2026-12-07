@@ -1,0 +1,56 @@
+[
+  {
+    "id": "origins",
+    "period": "Avant les Qin",
+    "title": "Un cri au banquet",
+    "body": [
+      "Les cloches et les tambours résonnent. En plein banquet, deux équipes se pressent autour d’un petit plateau. La partie se resserre. Quelqu’un crie « Cinq blancs ! » Au cœur de cette fête, dans le poème ancien Le Rappel de l’âme, on lit le mot xiangqi.",
+      "Le poème évoque aussi le liubo, avec six pions par camp. Le mot xiang désignait peut-être leur ivoire. Quel chemin sépare ce cri des palais et de la rivière de notre jeu ? Le mystère demeure."
+    ]
+  },
+  {
+    "id": "river",
+    "period": "Chu et Han",
+    "title": "Le canal sur le plateau",
+    "body": [
+      "Rangez les pièces. Une rivière traverse encore le plateau. L’inscription « Rivière de Chu, frontière de Han » rappelle le canal de Honggou, près de Xingyang, au Henan. Jadis, le grain et les marchandises y circulaient entre les cours d’eau de la Plaine centrale.",
+      "Selon l’historien Sima Qian, après un long face-à-face, Liu Bang et Xiang Yu se partagèrent les rives. À l’ouest, Han. À l’est, Chu. La trêve fut brève. Sur le plateau, le soldat qui traverse gagne le droit de marcher de côté."
+    ]
+  },
+  {
+    "id": "court",
+    "period": "Des Zhou du Nord aux Tang",
+    "title": "Une énigme résolue en une nuit",
+    "body": [
+      "L’empereur Wu des Zhou du Nord réunit sa cour pour expliquer le traité de jeu qu’il venait d’écrire. Bien plus tard, le texte laissa perplexe l’empereur Taizong des Tang. Il fit venir Cai Yungong, qui jouait dans sa jeunesse. Même lui avait oublié les règles.",
+      "D’après l’Ancien Livre des Tang, Lü Cai passa la nuit à déchiffrer le texte. Il dessina un schéma. Cai le vit et tout lui revint. Tout concordait. Le récit demeure, mais comment reconstituer le plateau d’alors ?"
+    ]
+  },
+  {
+    "id": "bronze",
+    "period": "Dynastie Song",
+    "title": "Trente-deux pièces sous terre",
+    "body": [
+      "En mille neuf cent quatre-vingt-trois, à Jiangyou, au Sichuan, une cache de l’époque Song livra deux jeux en bronze. Prenons-en un. Par camp, un général, cinq soldats et deux pièces de chaque sorte, conseillers, éléphants, chevaux, chars et canons. Trente-deux en tout.",
+      "Certaines pièces des Song racontent une histoire. Sur une face, un caractère. Au revers, un cheval bondit, un général trône, un éléphant étire sa trompe. Touchez une pièce aujourd’hui et voyez cette vieille idée reprendre vie."
+    ]
+  },
+  {
+    "id": "manual",
+    "period": "Song et Yuan",
+    "title": "Une partie entre les pages",
+    "body": [
+      "La partie est finie. Un spectateur se demande encore ce qui serait arrivé en jouant autrement. Sous les Song du Sud, Chen Yuanjing compila une encyclopédie de la vie quotidienne. Les pages consacrées aux échecs présentent des positions et deux parties entières, coup par coup.",
+      "Un diagramme indique la place de chacun. Les coups vous ramènent à l’instant du doute. Cachez la ligne suivante. Jouez, puis levez la main. Par-delà les siècles, vous venez d’entrer dans la partie."
+    ]
+  },
+  {
+    "id": "plum",
+    "period": "Ming et Qing",
+    "title": "L’orange et la fleur de prunier",
+    "body": [
+      "Glissez le canon au centre, face au général adverse. Sous les Ming, le traité Les Secrets de l’orange prisait cette ouverture. Sous les Qing, Wang Zaiyue consacra huit parties de son Manuel de la fleur de prunier à une riposte, les chevaux en paravent.",
+      "Pourquoi ce nom ? Les chevaux bondissent vers l’intérieur et protègent le soldat central, l’un à droite, l’autre à gauche. Un paravent se déploie devant le général. Un livre interroge, l’autre répond. Et votre adversaire, que jouera-t-il ?"
+    ]
+  }
+]

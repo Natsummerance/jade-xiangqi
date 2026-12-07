@@ -650,6 +650,16 @@ dialog .primary {
   height: 49px;
   margin-top: 22px;
 }
+.voice-credit {
+  display: block;
+  margin: -3px 0 5px;
+  padding-inline-start: 9px;
+  border-inline-start: 2px solid var(--accent);
+  color: #705437;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.025em;
+}
 dialog label {
   display: flex;
   align-items: center;
@@ -724,11 +734,6 @@ textarea {
 .studies small {
   color: #8d3420;
   font-size: 14px;
-}
-.wash {
-  height: 116px;
-  background: url(/art/mountains.webp) left 38% / cover;
-  border: 1px solid #b38c50;
 }
 select {
   padding: 0.47em;

@@ -88,6 +88,70 @@ const scenes = [
     ],
   },
   {
+    id: "sun",
+    piece: "rC",
+    from: 67,
+    to: 40,
+    captured: "bP",
+    shots: [["sky", 0.49]],
+  },
+  {
+    id: "moon",
+    piece: "bC",
+    from: 22,
+    to: 49,
+    captured: "rP",
+    shots: [["storm", 0.51]],
+  },
+  {
+    id: "rush",
+    piece: "rR",
+    from: 67,
+    to: 40,
+    captured: "bP",
+    shots: [["outside", 0.893]],
+  },
+  {
+    id: "hidden-rush",
+    piece: "rP?",
+    from: 22,
+    to: 49,
+    revealed: "bR",
+    captured: "rP?",
+    shots: [["hidden-outside", 0.906]],
+  },
+  {
+    id: "defeat",
+    piece: "rR",
+    from: 28,
+    to: 1,
+    check: true,
+    mate: true,
+    shots: [
+      ["warning", 0.486],
+      ["kneel", 0.754],
+      ["ashes", 0.83],
+    ],
+  },
+  {
+    id: "direct",
+    piece: "bR",
+    from: 58,
+    to: 85,
+    captured: "rK",
+    shots: [["taken", 0.81]],
+  },
+  {
+    id: "skip-ending",
+    piece: "bR",
+    from: 61,
+    to: 88,
+    check: true,
+    mate: true,
+    skip: true,
+    shots: [],
+  },
+  {
     id: "still",
     piece: "bP?",
     from: 31,
@@ -155,7 +219,7 @@ test(
      if(after.some((x,i)=>!Number.isFinite(x)||Math.abs(x-before[i])>1e-6))throw Error(code+' rig drift')
     }
    }
-   let step,resolve,pending,cues=[],impacts=0
+   let step,resolve,pending,cues=[],impacts=0,victim,attacker
    table.run=(_,fn)=>{step=fn;return new Promise(r=>{resolve=r})}
    window.begin=(m)=>{
     const board=standard.map(c=>m.revealed&&c&&c[1]!=='K'?c+'?':c)
@@ -164,14 +228,17 @@ test(
     if(m.from!==m.to)board[m.to]=m.captured||null
     table.film=m.film!==false;table.finish=!!m.skip;table.flip=m.id==='reverse'
     table.show(board)
+    victim=table.pucks.getObjectByName(String(m.to))?.children[0]
+    attacker='actor:'+(m.revealed||m.piece)
     cues=[];impacts=0
-    pending=table.motion(m,()=>impacts++,{king:m.piece[0]==='r'?4:85,checkTitle:'将军',cue:n=>cues.push(n)})
+    pending=table.motion(m,()=>impacts++,{king:m.piece[0]==='r'?4:85,mate:m.mate,checkTitle:'将军',cue:n=>cues.push(n)})
     const {voice,defender}=performanceFor(m)
     return {voice,defender}
    }
    window.at=t=>{
     step(t);table.draw()
-    return {phase:document.querySelector('.ink-cut')?.dataset.phase,visible:table.scene.children.filter(o=>o.visible).map(o=>o.name).filter(Boolean),calls:table.renderer.info.render.calls}
+    const disc=victim?.getWorldPosition(victim.position.clone())
+    return {height:table.scene.getObjectByName(attacker)?.position.y,outside:disc&&(Math.abs(disc.x)>4.91||Math.abs(disc.z)>5.41)&&victim.scale.x>.1,phase:document.querySelector('.ink-cut')?.dataset.phase,visible:table.scene.children.filter(o=>o.visible).map(o=>o.name).filter(Boolean),calls:table.renderer.info.render.calls}
    }
    window.finish=async()=>{
     step(1);resolve();await pending
@@ -227,7 +294,12 @@ test(
             f.visible.some((c) => c.startsWith("actor:")),
             false,
           );
-        else if (m.check) {
+        else if ((m.mate || m.captured?.[1] === "K") && name !== "warning") {
+          assert.equal(f.phase, "farewell");
+          assert.ok(
+            f.visible.includes("farewell:" + (role[0] === "r" ? "bK" : "rK")),
+          );
+        } else if (m.check) {
           assert.equal(f.phase, "check");
           assert.ok(
             f.visible.includes("actor:" + (role[0] === "r" ? "bK" : "rK")),
@@ -237,10 +309,18 @@ test(
           assert.ok(f.visible.includes("aura:" + role));
           assert.ok(!f.visible.some((n) => n.includes("?")));
         }
+        if (name.endsWith("outside")) assert.equal(f.outside, true);
+        if (["sky", "storm"].includes(name))
+          assert.ok(f.height > 1.9, JSON.stringify(f));
         if (out) await p.screenshot({ path: join(out, name + ".png") });
       }
       const state = await p.evaluate(() => window.finish());
       assert.equal(state.impacts, 1);
+      for (const cue of ["fall", "shatter"])
+        assert.equal(
+          state.cues.filter((x) => x === cue).length,
+          !m.skip && (m.mate || m.captured?.[1] === "K") ? 1 : 0,
+        );
       if (m.skip) assert.deepEqual(state.cues, []);
       else {
         assert.equal(state.cues.filter((x) => x === "voice").length, 1);

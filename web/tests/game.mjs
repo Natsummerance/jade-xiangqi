@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 const locales = "zh tw en fr ru it es ja de ar".split(" ");
 const dict = (l) =>
@@ -75,22 +75,146 @@ test(
         .last()
         .waitFor({ state: "visible" });
     const snap = async (label) => {
-      if (process.env.JADE_SHOTS)
+      if (process.env.JADE_SHOTS) {
+        await p.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.effect?.getTiming().iterations === 1)
+              .map((a) => a.finished.catch(() => {})),
+          ),
+        );
         await p.screenshot({
           path: process.env.JADE_SHOTS + "/" + label + ".png",
         });
+      }
+    };
+    // Detached audio elements do not bubble events to the document. Observe
+    // actual playback, including each local override and the public fallback.
+    await p.addInitScript(() => {
+      window.spokenLines = [];
+      const NativeAudio = window.Audio;
+      window.Audio = class extends NativeAudio {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener("playing", () => {
+            if (this.src.includes("/voice/"))
+              window.spokenLines.push(new URL(this.src).pathname);
+          });
+        }
+      };
+    });
+    const hear = async (name) => {
+      const local = "/audio/private/voice/" + name + ".mp3";
+      const installed = existsSync(root + "web/dist" + local);
+      if (!installed && name.endsWith("-fall")) return;
+      await p.waitForFunction(
+        (url) => window.spokenLines.includes(url),
+        installed ? local : "/audio/voice/" + name + ".mp3",
+      );
     };
     await p.goto(base);
     await p.waitForSelector("canvas");
     await p.waitForSelector("#loading", { state: "detached" });
     await snap("start");
     const startRev = (await api()).rev;
+    await click("culture");
+    assert.equal(await p.locator(".folio-list [data-chapter]").count(), 6);
+    assert.equal(await p.locator(".folio-sources a").count(), 2);
+    assert.equal(await p.locator(".folio-voice option").count(), 6);
+    const toggle = p.locator('[data-read="toggle"]');
+    const seek = p.locator(".folio-track input");
+    if (existsSync(root + "web/dist/audio/private/history/ink/origins.mp3")) {
+      await p.waitForSelector(".folio-track input:enabled");
+      await p.selectOption(".folio-rate select", "1.5");
+      await toggle.click();
+      await p.waitForFunction(
+        () => +document.querySelector(".folio-track input").value > 0,
+      );
+      await toggle.click();
+      await seek.press("Home");
+      await seek.press("PageUp");
+      assert.ok(Number(await seek.inputValue()) > 0);
+    } else {
+      assert.ok(await toggle.isDisabled());
+      assert.ok(await seek.isDisabled());
+      assert.ok(
+        (await p.locator(".folio-panel [role=status]").innerText()).includes(
+          "暂无",
+        ),
+      );
+    }
+    await snap("reader");
+    const storyPosition = Number(await seek.inputValue());
+    await p.locator('[data-edition="text"]').click();
+    assert.equal(
+      await p.locator(".folio-study blockquote").getAttribute("lang"),
+      "zh-Hant",
+    );
+    assert.ok(await p.locator(".folio-study dd").count());
+    assert.ok(await p.locator(".folio-sources a").count());
+    await p.waitForFunction(() =>
+      document
+        .querySelector(".folio-panel [role=status]")
+        .textContent.includes("节选赏读"),
+    );
+    assert.equal(Number(await seek.inputValue()), 0);
+    if (
+      existsSync(root + "web/dist/audio/private/history/ink/textorigins.mp3")
+    ) {
+      await p.waitForSelector(".folio-track input:enabled");
+      await seek.press("PageUp");
+      await seek.press("PageUp");
+      assert.ok(Number(await seek.inputValue()) > storyPosition);
+    } else {
+      assert.ok(await toggle.isDisabled());
+    }
+    await snap("reader-text");
+    await p.locator("[data-gloss]").first().click();
+    await p.waitForSelector("[data-refer]:focus");
+    await p.locator("[data-refer]:focus").click();
+    await p.waitForSelector("[data-gloss]:focus");
+    await p.locator('[data-edition="story"]').click();
+    assert.ok(Math.abs(Number(await seek.inputValue()) - storyPosition) < 2);
+    await p.locator('[data-read="next"]').click();
+    assert.equal(
+      await p.locator('[data-chapter="1"]').getAttribute("aria-current"),
+      "true",
+    );
+    await p.selectOption(".folio-voice select", "rouge");
+    await p.locator(".folio-transcript").click();
+    assert.equal(await p.locator("#folio-page").getAttribute("lang"), "fr");
+    await p.selectOption(".folio-voice select", "jade");
+    assert.equal(await p.locator("#folio-page").getAttribute("lang"), "yue");
+    await p.locator('[data-edition="text"]').click();
+    await p.waitForSelector('.folio-study details[open] p[lang="yue"]');
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await p.evaluate(() => (location.hash = "#history/bronze/text"));
+    await p.waitForSelector('[data-chapter="3"][aria-current="true"]');
+    assert.match(
+      await p.locator(".folio-study blockquote").textContent(),
+      /三十二子/,
+    );
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !location.hash);
+    assert.equal((await api()).rev, startRev);
+    console.log(
+      "History, annotated texts, audio fallback, bookmarks, French and Cantonese transcripts OK",
+    );
     await click("settings");
     await click("theatre");
     assert.equal(await p.locator(".cast-card").count(), 14);
+    await p.evaluate(async () => {
+      const portraits = new Image();
+      portraits.src = "/art/company.webp";
+      await portraits.decode();
+      await document.fonts.ready;
+    });
     await snap("theatre");
     await click("perform:hidden");
     await p.waitForSelector('.ink-cut[data-casting="bR"]');
+    await hear("bR");
     await p.keyboard.press("Space");
     await wait("perform:check");
     await click("perform:check");
@@ -133,6 +257,7 @@ test(
     await snap("capture");
     await wait("seek:1");
     assert.equal((await api()).history[0].captured, "bN");
+    await hear("rC-capture");
     await click("records");
     await click("save");
     await click("saved:0");
@@ -190,9 +315,13 @@ test(
     const mate = await api("move", { from: 28, to: 1 });
     assert.ok(mate.history[0].check && mate.winner === "r");
     await p.waitForSelector('.ink-cut[data-phase="check"]');
+    await p.waitForSelector('.ink-cut[data-phase="farewell"]');
+    await hear("bK-fall");
     await wait("again");
     await click("close");
-    console.log("Engine checkmate triggered the check scene before the result");
+    console.log(
+      "Engine checkmate triggered check and farewell before the result",
+    );
     await click("settings");
     for (const l of locales) {
       await p.selectOption("#lang", l);

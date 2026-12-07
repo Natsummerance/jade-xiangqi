@@ -1,6 +1,6 @@
 # 弈山河的声音
 
-游戏直接读取 `web/public/audio` 的 39 个 MP3，采样率为 44.1 kHz。播放无需模型、账号或联网。音频由本地模型根据原创文字合成，未使用电影对白、声纹文件、私人录音或现成曲目作参考。
+公开版游戏直接读取 `web/public/audio` 的 39 个 MP3，采样率为 44.1 kHz。播放无需模型、账号或联网。音频由本地模型根据原创文字合成，未使用电影对白、声纹文件、私人录音或现成曲目作参考。
 
 ## 三首配乐
 
@@ -22,7 +22,7 @@ Stable Audio 3 Small SFX 用 12 步生成木棋碰撞、翻动、风声与钟磬
 | shuffle / flip | 洗牌、翻面 |
 | check / win / undo | 将军、胜局、悔棋 |
 
-## 角色台词
+## 公开版角色台词
 
 `voice/rK.mp3` 是红帅行棋，`voice/rK-capture.mp3` 是红帅吃子。其余按相同方式命名。英语和法语采用 Qwen3-TTS 1.7B CustomVoice 的预设声线。粤语采用 VoxCPM2 的男女声描述分别生成，保留说话人音色的自然差异。音频中的对话语言跟随角色。
 
@@ -53,3 +53,21 @@ Stable Audio 3 Small SFX 用 12 步生成木棋碰撞、翻动、风声与钟磬
 ## 实时声音
 
 第一次点击时，浏览器会预先解码翻面、落子、吃子、将军四个短音效。吃子前按阵营叠加不同的上行泛音，接触时补一个快速衰减的低音鼓。两层都用 Web Audio 在本地合成，受音效开关与总音量控制。浏览器不支持预解码时仍可使用 MP3。揭棋的配音由服务器返回的 `revealed` 决定，棋子原位仅决定本步的合法走法。
+
+
+## 本地配音包
+
+开发机可以在 `web/public/audio/private/` 下安装另行制作的 MP3。游戏只读取制成的音频，运行时不用加载 TTS 模型。这个目录不会提交到 Git。构建会把目录复制到 `web/dist`，发布站点时请用不含私人音频的干净检出重新构建。参考录音、声线数据库和模型均应保存在站点目录之外。
+
+| 路径格式 | 内容 |
+| --- | --- |
+| `voice/rK.mp3`、`voice/rK-capture.mp3` | 红帅走子、吃子。其他 13 个角色按相同规则命名 |
+| `voice/rK-fall.mp3`、`voice/bK-fall.mp3` | 红帅和黑将的终局台词 |
+| `history/ink/origins.mp3` | 第一章故事全文 |
+| `history/ink/textorigins.mp3` | 第一章原典节选与简析 |
+
+六种声线的目录依次为普通话 `ink`、`bell`，粤语 `jade`、`rain`，法语 `rouge` 和英语 `dawn`。章节名为 `origins`、`river`、`court`、`bronze`、`manual` 和 `plum`。原典音频在章节名前加 `text`。中文、英文和法文的故事与节选稿位于 [chronicles](../web/src/chronicles/)，粤语稿在 [yue.json](../web/src/chronicles/yue.json)。
+
+本地版本使用 Fish Drama 3 合成，包含 30 条游戏台词与 72 条阅读音轨。完整安装后运行 `python3 scripts/audio/verify_cast.py`，检查文件是否可解码、时长、峰值和长静音。语音内容与表现仍需听审。新增或移除音频后，重新运行 `npm run build --prefix web` 或重启 Vite 开发服务器以刷新清单。
+
+游戏按文件优先使用本地角色台词，缺少时使用公开版对应台词。未安装终局台词时保留钟磬音效。没有对应朗读文件时，阅读器保留全文、译注和文献链接，并显示录音不可用。

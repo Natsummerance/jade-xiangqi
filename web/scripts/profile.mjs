@@ -66,12 +66,17 @@ try {
     }),
   );
   await p.mouse.move(0, 0);
-  await p.evaluate(() => document.fonts.ready);
+  await p.evaluate(async () => {
+    const portraits = new Image();
+    portraits.src = "/art/company.webp";
+    await portraits.decode();
+    await document.fonts.ready;
+  });
   await save("theatre");
   const roles = await p
     .locator('[data-do^="perform:"]')
     .evaluateAll((nodes) => nodes.map((n) => n.dataset.do.split(":")[1]));
-  assert.equal(roles.length, 17);
+  assert.equal(roles.length, 19);
   for (const id of roles) {
     const button = p.locator('[data-do="perform:' + id + '"]');
     await p.evaluate(() => {
@@ -122,7 +127,7 @@ try {
   assert.equal(initial.rev, last.rev);
   assert.deepEqual(initial.board, last.board);
   assert.deepEqual(errors, []);
-  console.log("All 17 scenes returned without changing the match.");
+  console.log("All 19 scenes returned without changing the match.");
 } finally {
   await browser?.close();
   proc.kill();

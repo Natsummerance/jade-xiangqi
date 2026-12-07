@@ -6,3 +6,6 @@ web/public/audio/private/
 .DS_Store
 *.log
 .vite/
+
+# Local synthesis work files, reference mappings and recordings
+/.local-stage/

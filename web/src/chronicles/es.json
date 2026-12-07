@@ -1,0 +1,56 @@
+[
+  {
+    "id": "origins",
+    "period": "Antes de la dinastía Qin",
+    "title": "Un grito en el banquete",
+    "body": [
+      "Suenan campanas y tambores. En pleno banquete, dos grupos se apiñan alrededor de un tablero. La partida se aprieta y alguien grita «¡Cinco blancos!». Entre el bullicio de esta escena, en el antiguo poema La llamada del alma, se lee la palabra xiangqi.",
+      "Un poco más adelante, el poema menciona el liubo, un juego de seis fichas por bando. Tal vez xiang aluda al marfil del que estaban hechas. ¿Qué camino lleva de aquel grito de hace más de dos mil años a los palacios y al río de nuestro tablero? Aún quedan incógnitas."
+    ]
+  },
+  {
+    "id": "river",
+    "period": "Chu y Han",
+    "title": "El canal del tablero",
+    "body": [
+      "Guarda las piezas en su caja. Un río sigue cruzando el tablero. La inscripción «Río de Chu, frontera de Han» evoca el canal de Honggou, cerca de Xingyang, en Henan. Por sus aguas viajaban cereales y mercancías entre los ríos de la Llanura Central.",
+      "El historiador Sima Qian cuenta que, tras un largo enfrentamiento, Liu Bang y Xiang Yu llegaron a un acuerdo. Al oeste del canal, Han. Al este, Chu. La tregua duró poco, pero su recuerdo perdura en el tablero. Hoy, al cruzar el río, el soldado gana la libertad de dar un paso a derecha o izquierda."
+    ]
+  },
+  {
+    "id": "court",
+    "period": "De los Zhou del Norte a los Tang",
+    "title": "Un enigma resuelto en una noche",
+    "body": [
+      "El emperador Wu de los Zhou del Norte reunió a la corte para explicar un tratado de juego que acababa de escribir. Generaciones después, el texto desconcertó al emperador Taizong de los Tang. Llamó a Cai Yungong, que había jugado de joven. Hacía tanto tiempo que hasta él había olvidado las reglas.",
+      "Según el Antiguo Libro de los Tang, Lü Cai pasó la noche descifrando el texto y trazó un diagrama. Al verlo, Cai lo recordó todo. Cada detalle coincidía. La historia de aquel hallazgo ha llegado hasta nosotros. Reconstruir el tablero que vio Cai resulta mucho más difícil."
+    ]
+  },
+  {
+    "id": "bronze",
+    "period": "Dinastía Song",
+    "title": "Treinta y dos piezas bajo tierra",
+    "body": [
+      "En 1983, en Jiangyou, provincia de Sichuan, salieron a la luz dos juegos de bronce en un depósito de época Song. Contemos uno de ellos. En cada bando hay un general, cinco soldados y una pareja de cada una de las demás piezas, consejeros, elefantes, caballos, carros y cañones. Treinta y dos en total.",
+      "Hay piezas de época Song que cuentan historias. En una cara, un carácter. En la otra, un caballo salta, un general toma asiento y un elefante extiende la trompa. Toca hoy una pieza y verás cómo una idea tan antigua vuelve a cobrar vida."
+    ]
+  },
+  {
+    "id": "manual",
+    "period": "Dinastías Song y Yuan",
+    "title": "Una partida entre las páginas",
+    "body": [
+      "Terminó la partida. Un espectador sigue preguntándose qué habría pasado con otra jugada. Bajo los Song del Sur, Chen Yuanjing compiló una enciclopedia de la vida cotidiana, el Shilin Guangji. Sus páginas de ajedrez reúnen diagramas de posiciones y dos partidas completas, jugada a jugada.",
+      "El diagrama muestra dónde estaba cada pieza. Las jugadas te devuelven al instante en que alguien dudó. Tapa la línea siguiente con la mano. Decide tu jugada y levanta la mano. Han pasado siglos y acabas de sentarte a la mesa con el jugador del libro."
+    ]
+  },
+  {
+    "id": "plum",
+    "period": "Dinastías Ming y Qing",
+    "title": "La naranja y la flor del ciruelo",
+    "body": [
+      "Mueve un cañón al centro, frente al general rival. El tratado de los Ming Los secretos de la naranja tenía en gran estima esta apertura. Ya bajo los Qing, Wang Zaiyue dedicó ocho partidas de su Manual de la flor del ciruelo a una respuesta, los caballos en biombo.",
+      "¿Por qué un biombo? Mira cómo los dos caballos saltan hacia dentro para proteger al soldado central, uno a cada lado. Parecen desplegar un biombo ante el general. Abiertos uno junto a otro, los dos libros conversan. El primero pregunta con audacia y el segundo responde con calma. Si abres con el cañón central, ¿qué contestará hoy tu rival?"
+    ]
+  }
+]

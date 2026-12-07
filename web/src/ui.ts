@@ -1,3 +1,4 @@
+import { lineUrl } from "./dubbing";
 import {
   createElement,
   BookOpen,
@@ -234,6 +235,7 @@ export function toast(text: string) {
   to = window.setTimeout(() => $("#toast").classList.remove("on"), 2800);
 }
 const music = new Audio();
+let spoken: HTMLAudioElement | undefined;
 let synth: AudioContext | undefined;
 const samples = new globalThis.Map<string, AudioBuffer>();
 function prepareSounds() {
@@ -254,16 +256,51 @@ function prepareSounds() {
 }
 export const sounds = {
   ready: false,
+  reading: false,
+  stopVoice() {
+    spoken?.pause();
+    spoken = undefined;
+  },
+  narration(active: boolean) {
+    this.reading = active;
+    if (active) this.stopVoice();
+    this.bg();
+  },
   bg() {
     if (!prefs.music) {
       music.pause();
       return;
     }
     if (!this.ready) return;
-    music.volume = prefs.volume * 0.45;
+    music.volume = prefs.volume * (this.reading ? 0.085 : 0.45);
     const src = "/audio/bgm-" + prefs.track + ".mp3";
     if (!music.src.endsWith(src)) music.src = src;
     if (music.paused) music.play().catch(() => {});
+  },
+  chimes() {
+    if (!synth || !prefs.sound || !prefs.volume || !this.ready) return;
+    const start = synth.currentTime;
+    for (const [i, f] of [
+      73.42, 146.83, 293.66, 440, 587.33, 880, 1174.66, 1760,
+    ].entries()) {
+      const when = start + 0.013 * i * i;
+      const osc = synth.createOscillator(),
+        level = synth.createGain();
+      osc.frequency.setValueAtTime(f, when);
+      osc.frequency.exponentialRampToValueAtTime(
+        f * (i < 2 ? 0.54 : 1.003),
+        when + 0.66,
+      );
+      level.gain.setValueAtTime(0, when);
+      level.gain.linearRampToValueAtTime(
+        prefs.volume * (i < 2 ? 0.31 : 0.09),
+        when + 0.009,
+      );
+      level.gain.exponentialRampToValueAtTime(0.00001, when + 1.62);
+      osc.connect(level).connect(synth.destination);
+      osc.start(when);
+      osc.stop(when + 1.64);
+    }
   },
   swell(sun: boolean) {
     if (!prefs.sound || !prefs.volume || !this.ready || !synth) return;
@@ -314,9 +351,13 @@ export const sounds = {
       }
       return;
     }
-    const audio = new Audio(
-      "/audio/" + (voice ? "voice/" : "") + name + ".mp3",
-    );
+    const url = voice ? lineUrl(name) : "/audio/" + name + ".mp3";
+    if (!url || (voice && this.reading)) return;
+    const audio = new Audio(url);
+    if (voice) {
+      this.stopVoice();
+      spoken = audio;
+    }
     audio.volume = prefs.volume;
     audio.play().catch(() => {});
   },

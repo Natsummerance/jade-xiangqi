@@ -1,3 +1,5 @@
+import { Farewell } from "./actors/farewell";
+import { Flight } from "./actors/flight";
 import { guardPose } from "./actors/opera";
 import { performanceFor, type Cue, type Direction } from "./performance";
 import { Flourish } from "./actors/crescent";
@@ -484,7 +486,9 @@ export class Table {
     const other =
       cinematic && plan.defender ? createActor(plan.defender) : null;
     const fx = cinematic ? createFX(plan.casting) : null;
-    const kingIndex = direction.king ?? -1;
+    const takenKing = m.captured?.[1] === "K";
+    const loss = takenKing || !!direction.mate;
+    const kingIndex = takenKing ? m.to : (direction.king ?? -1);
     const kingToken =
       kingIndex >= 0
         ? this.pucks.getObjectByName(String(kingIndex))
@@ -492,26 +496,40 @@ export class Table {
     const kingCode = kingIndex >= 0 ? this.board[kingIndex] : null;
     const alarm = !!(
       cinematic &&
-      m.check &&
+      (m.check || loss) &&
       kingToken &&
       kingCode?.[1] === "K"
     );
     const king = alarm ? createActor(kingCode!) : null;
     const ward = alarm ? createFX(kingCode!) : null;
+    const funeral =
+      loss && king && ward ? new Farewell(king, ward, kingCode === "rK") : null;
+    const lastSquare = funeral ? this.point(kingIndex) : null;
     const flourish = actor ? new Flourish(actor, plan.casting, taking) : null;
-    const objects = [actor, other, fx, flourish?.root, king, ward].filter(
-      Boolean,
-    ) as T.Group[];
-    for (const o of objects) {
-      this.scene.add(o);
-      o.visible = false;
-    }
     const head = actor?.getObjectByName("head");
     const delta = b.clone().sub(a),
       length = delta.length();
     const axis = length > 0 ? delta.normalize() : new V(0, 0, 1);
     const heading = Math.atan2(axis.x, axis.z),
       side = heading > 0 ? -1 : 1;
+    const flight =
+      cinematic && taking && "CR".includes(plan.casting[1])
+        ? new Flight(plan.casting, a, b, axis, side)
+        : null;
+    const objects = [
+      actor,
+      other,
+      fx,
+      flourish?.root,
+      king,
+      ward,
+      flight?.effects.root,
+      funeral?.root,
+    ].filter(Boolean) as T.Group[];
+    for (const o of objects) {
+      this.scene.add(o);
+      o.visible = false;
+    }
     const wide = [plan.casting, plan.defender].filter(
       (c) => c && "BN".includes(c[1]),
     ).length;
@@ -564,7 +582,7 @@ export class Table {
     const turn = cinematic ? plan.turn : replacement ? 280 : 0;
     const play = cinematic ? plan.duration - plan.turn : 330;
     const end = turn + play,
-      total = end + (alarm ? 1370 : 0);
+      total = end + (funeral?.duration ?? (alarm ? 1370 : 0));
     const camera = (
       zoom: number,
       at: T.Vector3,
@@ -598,7 +616,9 @@ export class Table {
     };
     try {
       await this.run(
-        direction.watch ? Math.min(2400 * this.speed, total) : total,
+        direction.watch && !funeral
+          ? Math.min(2400 * this.speed, total)
+          : total,
         (progress) => {
           const ms = total * progress;
           const skipped = this.finish;
@@ -637,7 +657,7 @@ export class Table {
           const power = smooth(t / 0.158) * (1 - smooth((t - 0.797) / 0.18));
           pos.lerpVectors(a, b, p);
           target.copy(b);
-          if (cinematic && taking) {
+          if (cinematic && taking && !flight) {
             const brace = (0.113 + 0.049 * wide) * smooth((t - 0.113) / 0.285);
             const remaining =
               (length * (1 - approach) +
@@ -646,8 +666,9 @@ export class Table {
             pos.copy(b).addScaledVector(axis, -remaining);
             target.addScaledVector(axis, brace + 0.457 * recoil);
           }
-          const elevation =
-            (cinematic && taking ? Math.sin(approach * Math.PI) : arc) * fly;
+          const elevation = flight
+            ? flight.block(t, pos, target, wide)
+            : (cinematic && taking ? Math.sin(approach * Math.PI) : arc) * fly;
           if (cinematic && taking && t >= 0.394 && !skipped) cue("charge");
           if (t >= 0.65 && !struck) {
             struck = true;
@@ -660,6 +681,7 @@ export class Table {
               fx.visible =
               flourish.root.visible =
                 !alert && power > 0.001;
+            if (flight) flight.effects.root.visible = !alert && power > 0.001;
             disc.children[0].scale.setScalar(Math.max(0.001, 1 - power));
             if (victim) {
               victim.children[0].scale.setScalar(
@@ -669,11 +691,43 @@ export class Table {
               victim.scale.setScalar(1 - smooth((t - 0.668) / 0.242));
             }
             if (other) other.visible = !alert && t < 0.95;
+            if (funeral) funeral.root.visible = false;
             if (king && ward && kingToken) {
               king.visible = ward.visible = alert;
               if (alert) {
-                if (!skipped) cue("check");
+                if (!skipped && m.check && !takenKing) cue("check");
                 const u = (ms - end) / (total - end);
+                if (funeral && lastSquare) {
+                  if (!skipped && u >= 0.186) cue("fall");
+                  if (!skipped && u >= 0.368) cue("shatter");
+                  // The captured disc may have flown outside the board. The last
+                  // image is a memory at the royal square, never its displaced position.
+                  kingToken.visible = false;
+                  if (takenKing)
+                    disc.children[0].scale.setScalar(
+                      1 - smooth(u / 0.11) * (1 - smooth((u - 0.876) / 0.124)),
+                    );
+                  const f = funeral.frame(
+                    u,
+                    lastSquare,
+                    aspect,
+                    layer,
+                    direction.checkTitle || "CHECK",
+                    !!m.check && !takenKing,
+                  );
+                  camera(
+                    f.zoom,
+                    f.look,
+                    f.yaw,
+                    f.pitch,
+                    f.distance,
+                    f.x,
+                    f.y,
+                    f.bank,
+                  );
+                  lights.apply(lastSquare, f.yaw, f.zoom, f.flash, f.portrait);
+                  return;
+                }
                 const reveal =
                   smooth(u / 0.17) * (1 - smooth((u - 0.768) / 0.232));
                 const climax = Math.exp(-(((u - 0.254) / 0.101) ** 2));
@@ -750,14 +804,30 @@ export class Table {
             fx.position.copy(pos);
             fx.rotation.y = heading;
             poseFX(fx, t, taking);
+            if (flight) {
+              flight.pose(t, actor, fx);
+              if (victim && !flight.sky) flight.toss(t, victim, other, target);
+              if (flight.sky)
+                disc.children[1].scale.setScalar(
+                  1 - 0.7 * smooth(elevation / 2),
+                );
+            }
             flourish.pose(t, local, taking ? b : pos, heading);
             const u = plan.portrait
-              ? Math.max(0, Math.min(1, (t - 0.185) / 0.263))
+              ? Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    flight ? (t - 0.114) / 0.214 : (t - 0.185) / 0.263,
+                  ),
+                )
               : 0;
             const cut = smooth(u / 0.151) * (1 - smooth((u - 0.801) / 0.199));
             const z =
-              (turn ? 0.54 + 0.46 * smooth(t / 0.241) : smooth(t / 0.262)) *
-              (1 - smooth((t - 0.752) / 0.248));
+              (turn
+                ? 0.54 + 0.46 * smooth(t / (flight ? 0.15 : 0.241))
+                : smooth(t / (flight ? 0.145 : 0.262))) *
+              (1 - smooth(flight ? (t - 0.874) / 0.126 : (t - 0.752) / 0.248));
             let yaw =
               heading + side * (taking ? 1.074 + 0.687 * t : 0.308 + 0.818 * t);
             look.copy(pos);
@@ -773,6 +843,12 @@ export class Table {
               (taking
                 ? 14.7 + 0.89 * wide - 1.05 * hit + 0.97 * recoil
                 : 11.48 + 0.64 * arc);
+            const shot = flight?.shot(t, aspect, look, pos, target);
+            if (shot) {
+              yaw = shot.yaw;
+              pitch = shot.pitch;
+              distance = shot.distance;
+            }
             if (taking) {
               // Impact motion runs on the unwarped clock, independent of the held poses.
               const dt = ms - turn - play * 0.65;
@@ -814,9 +890,11 @@ export class Table {
               distance,
               vertical ? 0 : 0.136 * cut,
               vertical ? -0.125 * cut : 0,
-              0.083 * cut + side * flash * 0.054,
+              0.083 * cut +
+                side * flash * 0.054 +
+                (shot?.bank ?? 0) * (1 - cut) * z,
             );
-            lights.apply(pos, yaw, z, flash, cut);
+            lights.apply(shot?.light ?? pos, yaw, z, flash, cut);
             layer.paint(
               t,
               u,
@@ -835,6 +913,8 @@ export class Table {
       layer?.dispose();
       lights?.dispose();
       flourish?.dispose();
+      flight?.effects.dispose();
+      funeral?.dispose();
       for (const o of objects) {
         this.scene.remove(o);
         release(o);

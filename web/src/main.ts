@@ -1,3 +1,6 @@
+import { chapters } from "./chronicles";
+import { openReader } from "./reader";
+import { hasLocalCast } from "./dubbing";
 import { theatreCards, excerpt } from "./theatre";
 import { performanceFor } from "./performance";
 import "./style.css";
@@ -272,7 +275,13 @@ function configure() {
   table.film = prefs.film;
   table.resize();
 }
-async function present(board: Board, m: Step, king?: number, watch = false) {
+async function present(
+  board: Board,
+  m: Step,
+  king?: number,
+  watch = false,
+  mate = false,
+) {
   table.show(board);
   $("#toast").classList.remove("on");
   $("#caption").innerHTML = table.film
@@ -283,6 +292,7 @@ async function present(board: Board, m: Step, king?: number, watch = false) {
   await table.motion(m, () => sounds.play(m.captured ? "capture" : "move"), {
     watch,
     king,
+    mate,
     checkTitle: t("check"),
     cue: (event) => {
       if (event === "voice") sounds.play(plan.voice, true);
@@ -291,6 +301,11 @@ async function present(board: Board, m: Step, king?: number, watch = false) {
         sounds.play("check");
         alarm = true;
       }
+      if (event === "fall") {
+        const lost = m.captured?.[1] === "K" ? m.captured : board[king ?? -1];
+        if (lost) sounds.play(lost + "-fall", true);
+      }
+      if (event === "shatter") sounds.chimes();
       if (event === "charge") sounds.swell(plan.code[0] === "r");
     },
   });
@@ -302,7 +317,7 @@ function theatre() {
 }
 async function perform(id: string) {
   if (working || table.busy) return;
-  const { board, step, king } = excerpt(id);
+  const { board, step, king, mate } = excerpt(id);
   const scroll = dlg.scrollTop;
   const { film, flip } = table;
   working = true;
@@ -310,7 +325,7 @@ async function perform(id: string) {
   try {
     table.film = true;
     table.flip = false;
-    await present(board, step, king);
+    await present(board, step, king, false, mate);
   } finally {
     working = false;
     table.film = film;
@@ -361,6 +376,7 @@ async function update(n: Game) {
         m,
         g.board.indexOf(g.turn + "K"),
         g.mode === "cvc",
+        !!(m.check && g.winner && g.winner !== "draw" && g.turn !== g.winner),
       );
     } catch (e) {
       console.warn("Animation skipped", e);
@@ -512,6 +528,11 @@ function settings() {
       "<hr>" +
       toggle("sound", prefs.sound) +
       toggle("voice", prefs.voice) +
+      (hasLocalCast
+        ? '<small class="voice-credit">Fish Drama 3 · ' +
+          t("synthetic") +
+          "</small>"
+        : "") +
       toggle("music", prefs.music) +
       label(
         "track",
@@ -572,35 +593,20 @@ function showOpening(i: number) {
   });
   view({ board, history, name: name(o) });
 }
-function info(how = false) {
+function info() {
   page = "info";
   modal(
-    t(how ? "how" : "history"),
-    how
-      ? ["moveHelp", "standardInfo", "hiddenInfo", "flipInfo"]
-          .map(
-            (k, i) =>
-              "<h3>" +
-              t(["standard", "play", "hidden", "flip"][i]) +
-              "</h3><p>" +
-              t(k) +
-              "</p>",
-          )
-          .join("")
-      : '<div class="wash"></div>' +
-          ["origins", "song", "river", "books"]
-            .map(
-              (k, i) =>
-                "<h3>" +
-                t(k) +
-                "</h3><p>" +
-                t(["originText", "songText", "riverText", "bookText"][i]) +
-                "</p>",
-            )
-            .join("") +
-          "<footer>" +
-          t("source") +
-          ' · <a href="https://chiculture.org.hk/index.php/sc/china-five-thousand-years/4174" target="_blank" rel="noopener">中国文化研究院</a> · <a href="https://www.xqmuseum.cn/articledetail/25.html" target="_blank" rel="noopener">深圳市棋国象棋博物馆</a></footer>',
+    t("how"),
+    ["moveHelp", "standardInfo", "hiddenInfo", "flipInfo"]
+      .map(
+        (k, i) =>
+          "<h3>" +
+          t(["standard", "play", "hidden", "flip"][i]) +
+          "</h3><p>" +
+          t(k) +
+          "</p>",
+      )
+      .join(""),
   );
 }
 document.addEventListener("click", async (e) => {
@@ -616,10 +622,12 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (k === "skip") {
+    sounds.stopVoice();
     table.finish = true;
     return;
   }
   if (table.busy) {
+    sounds.stopVoice();
     table.finish = true;
     return;
   }
@@ -704,6 +712,7 @@ document.addEventListener("click", async (e) => {
     case "sound":
       prefs[k] = !prefs[k];
       if (k === "sound") prefs.voice = prefs.sound;
+      if (!prefs.voice) sounds.stopVoice();
       savePrefs();
       sounds.bg();
       header();
@@ -826,9 +835,12 @@ document.addEventListener("click", async (e) => {
     case "replay":
       view(record());
       break;
-    case "how":
     case "culture":
-      info(k === "how");
+      page = "reader";
+      openReader();
+      break;
+    case "how":
+      info();
       break;
   }
 });
@@ -873,11 +885,13 @@ addEventListener("keydown", (e) => {
   if (dlg.open || !table || !g) return;
   if (e.key === " " && table.busy) {
     e.preventDefault();
+    sounds.stopVoice();
     table.finish = true;
     return;
   }
   if (e.key === "Escape") {
     if (table.busy) {
+      sounds.stopVoice();
       table.finish = true;
       return;
     }
@@ -913,12 +927,32 @@ async function boot() {
   await table.prepareStage().catch((e) => console.warn("Stage warm-up", e));
   $("#loading").remove();
   const linkedStage = () => {
-    if (location.hash === "#theatre" && !working && !table.busy) theatre();
+    if (working || table.busy) return;
+    if (location.hash === "#theatre") theatre();
+    else {
+      const link = /^#history(?:\/([a-z]+)(?:\/(text|story))?)?$/.exec(
+        location.hash,
+      );
+      if (!link) return;
+      const chapter = chapters.findIndex((c) => c.id === link[1]);
+      page = "reader";
+      openReader(
+        chapter < 0
+          ? undefined
+          : {
+              chapter,
+              edition: link[2] === "text" ? "text" : "story",
+            },
+      );
+    }
   };
   linkedStage();
   window.addEventListener("hashchange", linkedStage);
   dlg.addEventListener("close", () => {
-    if (!working && location.hash === "#theatre")
+    if (
+      !working &&
+      (location.hash === "#theatre" || /^#history(?:\/|$)/.test(location.hash))
+    )
       history.replaceState(null, "", location.pathname + location.search);
   });
   setInterval(tick, 500);

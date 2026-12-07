@@ -33,6 +33,8 @@ export function theatreCards() {
     button("perform:hidden", "Rotate3D", t("hidden")) +
     button("perform:flip", "RotateCw", t("flip")) +
     button("perform:check", "Swords", t("check")) +
+    button("perform:fall-b", null, "将 · " + t("finale")) +
+    button("perform:fall-r", null, "帅 · " + t("finale")) +
     "</div>"
   );
 }
@@ -42,6 +44,7 @@ export function excerpt(id: string): {
   board: Board;
   step: Step;
   king?: number;
+  mate?: boolean;
 } {
   if (id === "flip" || id === "hidden") {
     const board = standard.map((c) => (c && c[1] !== "K" ? c + "?" : c));
@@ -54,6 +57,26 @@ export function excerpt(id: string): {
         to: turn ? 54 : 45,
         revealed: turn ? "rN" : "bR",
       },
+    };
+  }
+  if (id.startsWith("fall-")) {
+    const black = id === "fall-b",
+      board: Board = Array(90).fill(null);
+    const cell = (i: number) => (black ? i : 89 - i);
+    const role = (c: string) => (black ? c : (c[0] === "b" ? "r" : "b") + c[1]);
+    for (const [at, c] of [
+      [4, "bK"],
+      [86, "rK"],
+      [28, "rR"],
+      [16, "rR"],
+      [21, "bA"],
+    ] as const)
+      board[cell(at)] = role(c);
+    return {
+      board,
+      step: { piece: role("rR"), from: cell(28), to: cell(1), check: true },
+      king: cell(4),
+      mate: true,
     };
   }
   if (id === "check") {

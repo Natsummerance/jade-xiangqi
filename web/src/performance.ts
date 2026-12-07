@@ -17,15 +17,25 @@ export function performanceFor(m: Step) {
     // An unrevealed disc can break into lacquer fragments, never a fictitious victim.
     defender: m.captured?.endsWith("?") ? null : m.captured || null,
     duration:
-      (take ? 3030 : m.check ? 2190 : reveal ? 1960 : 1610) +
-      (reveal ? 510 : 0),
+      (take
+        ? casting[1] === "C"
+          ? 3920
+          : casting[1] === "R"
+            ? 3660
+            : 3030
+        : m.check
+          ? 2190
+          : reveal
+            ? 1960
+            : 1610) + (reveal ? 510 : 0),
     turn: reveal ? 510 : 0,
   };
 }
 
-export type Cue = "voice" | "reveal" | "charge" | "check";
+export type Cue = "voice" | "reveal" | "charge" | "check" | "fall" | "shatter";
 export type Direction = {
   watch?: boolean;
+  mate?: boolean;
   king?: number;
   checkTitle?: string;
   cue?: (name: Cue) => void;
