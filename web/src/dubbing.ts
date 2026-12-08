@@ -3,7 +3,7 @@
 declare const __JADE_AUDIO_BASE__: string;
 const base =
   typeof __JADE_AUDIO_BASE__ === "undefined"
-    ? "/audio/private/"
+    ? "/audio/game/"
     : __JADE_AUDIO_BASE__;
 declare const __JADE_DUBS__: string[];
 const installed = new Set<string>(

@@ -2,7 +2,7 @@
 
 一盘可以和朋友、电脑或 AI Harness 一起下的 3D 中国象棋。Rust 负责棋规、暗子身份与搜索，Three.js 负责棋盘、角色和镜头。资源随游戏提供，构建后本机离线可玩。
 
-[在线游玩](https://xiangqi.iphone5.cn/)　·　[演武场](https://xiangqi.iphone5.cn/#theatre)　·　[棋苑](https://xiangqi.iphone5.cn/#history)
+[在线游玩](https://xiangqi.iphone5.cn/)　·　[联机对弈](https://xiangqi.iphone5.cn/#online)　·　[古谱藏阁](https://xiangqi.iphone5.cn/#classics)　·　[演武场](https://xiangqi.iphone5.cn/#theatre)　·　[棋苑](https://xiangqi.iphone5.cn/#history)
 
 ![弈山河主菜单](docs/lobby.webp)
 
@@ -10,16 +10,24 @@
 
 **战斗声线**　打开「设置 → 战斗声线」选择并试听。在线版提供两套普通话、两套粤语、法语和英语。红黑双方、揭棋、演武场和将帅退场始终使用当前选择。设置会保存在此浏览器，棋苑的朗读声线独立选择。
 
+## 与棋友对弈
+
+主菜单选择「联机对弈」，用棋号和独立密码注册或登录。输入对方棋号加好友，等对方接受后发起约战，也可选择随机匹配。对局中点「联机对弈」可邀请其他已添加的好友观战。观众只能查看。中断后登录同一账号，从棋局列表继续。联机采用标准棋规，服务器校验阵营、回合、走法与版本。
+
+终局选择「存入私藏」，以后从联机大厅的「私藏棋谱」打开。双方各自决定是否收藏，好友和对手无法读取你的收藏列表。对局双方和受邀观众仍能回看原房间。点击棋步或输入步数，再点「从此处续弈」，会在当前设备另开一盘，原谱不变。暗棋有尚未揭示的棋子时无法从公开记录重建牌序。
+
+棋盘旁可查看双方被吃的棋子，点击失子可跳至被吃的那一步。「棋谱 → 古谱藏阁」收录 [40 个分类、11,127 条主线与变化](docs/classics.md)，按棋书或局名检索。标准局无进攻子力、三次重复和 120 步无吃子或揭子会触发相应终局判定，单方长将例外。判和有专属动画。
+
 ## 网页版与存档
 
-网页用 Web Worker 运行同一套 Rust 棋规与搜索。每个标签页独立对弈，刷新原标签页可继续，浏览器限制本地存储时仅保留当前页面的棋局。新标签页单独开局，同机双人轮流落子。关闭标签页前可去棋谱页收藏。网页不连接电脑上的 Rust 服务或 MCP。
+网页的单机模式用 Web Worker 运行同一套 Rust 棋规与搜索。每个标签页独立对弈，刷新原标签页可继续，浏览器限制本地存储时仅保留当前页面的棋局。新标签页单独开局，同机双人轮流落子。关闭标签页前可去棋谱页收藏。网页不连接电脑上的 Rust 服务或 MCP。
 
 ```sh
 npm ci --prefix web
 npm run build:site --prefix web
 ```
 
-将 `.local-stage/deploy/jade-xiangqi/` 作为站点根目录。仓库内提供预编译的 WASM 文件，修改 Rust 棋规后先安装 `rustup target add wasm32-unknown-unknown`，再运行 `sh scripts/build-wasm.sh` 重新编译。发布命令默认使用仓库自带的配音，另有可选的[成品配音包](docs/audio.md)。
+将 `.local-stage/deploy/jade-xiangqi/` 作为站点根目录。仓库内提供预编译的 WASM 文件，修改 Rust 棋规后先安装 `rustup target add wasm32-unknown-unknown`，再运行 `sh scripts/build-wasm.sh` 重新编译。发布命令默认包含[六套配音](docs/audio.md)。联机还需 [Workers 和 D1](docs/online.md)。
 
 ## 在本机启动原生服务
 
@@ -79,13 +87,13 @@ cargo run --locked --release
 
 ![演武场的十四个角色和五个特殊场面](docs/cast.webp)
 
-公开版随附三首器乐配乐、八种音效和 28 句角色语音。本机可另装 Fish Drama 3 合成的角色与旁白音频，私人录音和复刻声音不随仓库分发。详见[声音制作与台词](docs/audio.md)。[主菜单原画](docs/menu-art.txt)、山水画和两幅头像由 OpenAI 图像生成工具制作。书法字体为 [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng)，随附 [SIL OFL 1.1](web/public/fonts/OFL.txt)。首屏书法字形采用 WOFF2 子集，增加新字后可在装有 fonttools[woff] 的 Python 环境中运行 `python3 scripts/subset-brush.py`。
+仓库随附三首器乐配乐、八种音效、六套合成配音的 180 段角色台词和 72 段朗读，以及 28 段备用台词。原始参考录音、模型与密钥留在本机。详见[声音制作与台词](docs/audio.md)。[主菜单原画](docs/menu-art.txt)、山水画和两幅头像由 OpenAI 图像生成工具制作。书法字体为 [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng)，随附 [SIL OFL 1.1](web/public/fonts/OFL.txt)。首屏书法字形采用 WOFF2 子集，增加新字后可在装有 fonttools[woff] 的 Python 环境中运行 `python3 scripts/subset-brush.py`。
 
 ## AI 对弈
 
-- [接入 MCP](docs/mcp.md) 提供 stdio 客户端配置和一手棋示例。将 `node scripts/mcp.mjs` 作为工具进程，连接已启动的 Rust 服务。九个工具覆盖棋局、合法着、落子、等待、开局、暂停、提示、悔棋及认输。桥接端只能控制玩家回合。
-- [棋规、搜索与来源](docs/engine.md) 说明 Rust 本地搜索、暗棋抽样、残局校验和简化重复裁判。棋力未标定等级分，未加载外部模型。没有实现正式竞赛规则中的完整长捉裁定。
-- 服务仅绑定回环地址。此版本不提供公网房间、账号或匹配服务。只让可信的本机客户端接入。浏览器和 MCP 均看不到未揭示的真实棋子。
+- **模型棋手**　在「新开对局 → 模型棋手」选择本机 oMLX 或兼容的 Chat Completions 服务。获取模型，选择执棋方和思考强度后开局。点棋盘旁的短评可看历次公开回复。模型只可选择引擎提供的合法候选。失效、超时或输出无法解析时会注明「引擎代走」。详见[接口、隐私和限制](docs/online.md)。
+- **MCP**　运行 `node scripts/gateway.mjs`，在本机客户端添加 `http://127.0.0.1:3211/mcp`，再粘贴[对弈提示词](docs/mcp-opponent.zh.txt)。[接入说明](docs/mcp.md)也提供 stdio 方法。11 个工具中优先使用 `xiangqi_turn` 和 `xiangqi_play`。MCP 只控制本机服务的玩家回合。
+- **内置电脑**　高难度使用自博弈训练的策略与价值网络、PUCT 树搜索和 Alpha–Beta 战术搜索。见[训练方法、实验和棋规](docs/engine.md)。尚未标定等级分，长捉裁定采用简化规则。
 
 ## 开发与验证
 
@@ -95,9 +103,10 @@ cargo run --locked --release
 cargo test --release --locked -- --include-ignored
 cargo clippy --release --tests --locked -- -D warnings
 cargo build --release --locked
-node --test scripts/mcp.test.mjs
+node --test scripts/mcp.test.mjs cloud/service.test.mjs
 npm test --prefix web
 python3 scripts/audio/verify.py
+python3 scripts/audio/verify_cast.py
 ```
 
 浏览器测试需要已安装 Google Chrome，音频检查使用 FFmpeg 和 ffprobe。MCP 和浏览器测试会各自拉起独立的临时端口，不会操作现有棋局。四层开局走法树、残局最短解、开局合法性和暗棋身份隔离由 Rust 测试覆盖。

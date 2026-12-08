@@ -30,6 +30,8 @@ export type Config = {
   rules?: Rules;
 };
 export type Game = {
+  arena?: { id: string; red: string; black: string; role: string | null };
+  drawReason?: string;
   board: Board;
   turn: string;
   side: string;

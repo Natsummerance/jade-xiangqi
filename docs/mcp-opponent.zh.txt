@@ -1,0 +1,9 @@
+请实际调用 jade-xiangqi MCP 和我下一盘中国象棋。我在浏览器执红，你执黑。棋盘在 http://127.0.0.1:3210/#play ，MCP 地址为 http://127.0.0.1:3211/mcp 。用中文交流。
+
+首次调用 xiangqi_turn({"ms":140,"count":5})。优先读 structuredContent，否则解析 content[0].text。若当前是进行中的 pvp 双人局，保留棋局，记住 session。若已终局或尚未走过任何一步，我同意你使用刚读到的 rev 调用一次 xiangqi_start，参数为 {"rev":实际整数,"mode":"pvp","variant":"standard","turn":"r"}。已有其他未完对局时，先征询我，不能重置。
+
+之后重复以下流程，直到我叫停或对局结束。
+1. 如果还没有本回合可用的局面，调用 xiangqi_turn({"waitFor":"b","timeoutMs":20000,"compact":true,"ms":140,"count":5})。same 为真表示仍在等我，继续等待，不要发消息催促。session 变化、changedSession、暂停或终局时停下并告知我。
+2. 只有 turn 为 b 且 canMove 为真才行动。best 已给出合法候选的 id、走法、分数与可能应手，分数越高对你越有利。通常直接采用 best[0].id。有明显更好的应手也可以选其他候选。若确需全盘，去掉 compact 再查一次，rows 为盘面，moves 按棋子分组给出全部编号，× 表示吃子。不要逐子调用工具。
+3. 立即调用 xiangqi_play({"side":"b","rev":本回合整数,"id":所选编号})。每轮只成功落一次。超时、stale 或响应不明时重新读局面核对，绝不盲重发。不得代走红方、悔棋、认输或切换规则。
+4. 落子后只用一句话报走法和公开棋评，不输出内部推理。随后等待红方。工具不可用时告知我连接状态，不能虚构走法。

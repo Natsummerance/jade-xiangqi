@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // The Rust process owns the board, the hidden deal and all computer decisions.
+import { brief } from "./brief.mjs";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -79,6 +80,23 @@ function tool(name, description, inputSchema, readOnly = true) {
   };
 }
 const tools = [
+  tool(
+    "turn",
+    "Recommended first call. Compact board, numbered legal moves by piece, check, search forecasts and predicted replies. Set waitFor to your color to wait for a human move in PvP, compact=true for just ranked choices.",
+    object({
+      waitFor: side,
+      timeoutMs: integer(0, 30000, "Wait up to 20 seconds by default"),
+      ms: integer(15, 1600, "Search budget, default 140 ms"),
+      count: integer(1, 12, "Number of candidates"),
+      compact: { type: "boolean" },
+    }),
+  ),
+  tool(
+    "play",
+    "Play exactly one numbered legal move from xiangqi_turn with matching side and rev. Returns a short receipt.",
+    write({ side, id: integer(1, 8100, "Move number from turn") }),
+    false,
+  ),
   tool(
     "state",
     "Read the shared game, board, legal [from,to] pairs, check, winner, clock and revision. History is limited to the last 16 plies unless fullHistory is true.",
@@ -241,6 +259,56 @@ async function call(name, args, signal) {
   const action = name.slice("xiangqi_".length);
   const { rev, ...rest } = args;
   switch (action) {
+    case "turn": {
+      let s = await api({ action: "state" }, signal);
+      const until = Date.now() + (args.timeoutMs ?? 20000),
+        session = s.session;
+      while (
+        args.waitFor &&
+        (s.turn !== args.waitFor || s.cpu) &&
+        !s.winner &&
+        !s.paused &&
+        s.session === session
+      ) {
+        if (Date.now() >= until)
+          return { same: true, rev: s.rev, turn: s.turn, session };
+        await delay(Math.min(120, until - Date.now()), undefined, { signal });
+        const v = await api({ action: "state", since: s.rev }, signal);
+        if (!v.same) s = v;
+      }
+      if (s.session !== session)
+        return { changedSession: true, session: s.session, rev: s.rev };
+      let forecast;
+      if (!s.cpu && !s.paused && !s.winner) {
+        const f = await api(
+          { action: "forecast", ms: args.ms ?? 140, count: args.count ?? 5 },
+          signal,
+        );
+        if (f.rev !== s.rev) throw new Error("stale");
+        forecast = f.forecast;
+      }
+      return brief(s, forecast, args.compact);
+    }
+    case "play": {
+      const s = await api({ action: "state" }, signal);
+      if (rev !== s.rev) throw new Error("stale");
+      if (args.side !== s.turn || s.cpu || s.winner || s.paused)
+        throw new Error("wrong side or inactive");
+      const move = s.legal[args.id - 1];
+      if (!move) throw new Error("invalid move id");
+      const n = await api(
+        { action: "move", rev, from: move[0], to: move[1] },
+        signal,
+      );
+      return {
+        rev: n.rev,
+        session: n.session,
+        turn: n.turn,
+        winner: n.winner,
+        check: n.check,
+        last: n.history.at(-1),
+      };
+    }
     case "state":
       return snapshot(await api({ action }, signal), args.fullHistory);
     case "legal": {
@@ -297,9 +365,9 @@ async function dispatch(method, params, signal) {
     return {
       protocolVersion: version,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "jade-xiangqi", version: "0.1.0" },
+      serverInfo: { name: "jade-xiangqi", version: "0.2.0" },
       instructions:
-        "Call xiangqi_state first. Coordinates are 0..89, row-major with Black at top. K general, A guard, B elephant, N horse, R chariot, C cannon, P pawn. A trailing ? is a hidden piece showing its slot only. Use legal moves and the returned rev. Wait for CPU turns.",
+        "Use xiangqi_turn for numbered legal moves and predictions, then xiangqi_play with side, rev and id. For raw data use xiangqi_state. Coordinates are 0..89, row-major with Black at top. K general, A guard, B elephant, N horse, R chariot, C cannon, P pawn. A trailing ? is a hidden piece showing its slot only. Use legal moves and the returned rev. Wait for CPU turns.",
     };
   }
   if (!version) throw new RpcError(-32002, "Initialize the MCP session first");

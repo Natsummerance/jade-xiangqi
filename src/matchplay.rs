@@ -49,6 +49,27 @@ impl Match {
             resigned: None,
         })
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn restore(v: Value) -> Result<Self, String> {
+        let mut m = Self::new(v["config"].clone(), v["rev"].as_u64().ok_or("revision")?)?;
+        for step in v["history"].as_array().ok_or("history")? {
+            m.game.play(
+                step["from"].as_u64().ok_or("from")? as usize,
+                step["to"].as_u64().ok_or("to")? as usize,
+            )?;
+        }
+        let snapshot = m.game.view();
+        if snapshot["board"] != v["board"] || snapshot["turn"] != v["turn"] {
+            return Err("snapshot mismatch".into());
+        }
+        if snapshot["winner"].is_null() {
+            m.resigned = v["winner"].as_str().map(String::from);
+        }
+        m.clock = serde_json::from_value(v["clock"].clone()).map_err(|_| "clock")?;
+        m.session = v["session"].as_u64().ok_or("session")?;
+        m.paused = v["paused"] == true;
+        Ok(m)
+    }
     fn cpu(&self, v: &Value) -> bool {
         self.mode == "cvc" || (self.mode == "pve" && v["turn"] != self.side)
     }
@@ -136,6 +157,10 @@ impl Match {
         Ok(self.snapshot())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn analysis(&self) -> (Game, u64) {
+        (self.game.clone(), self.rev)
+    }
     pub(crate) fn hint(&self) -> Result<(&Game, u64), String> {
         let v = self.snapshot();
         if self.mode != "pve" || self.cpu(&v) || self.paused || !v["winner"].is_null() {
@@ -217,6 +242,9 @@ impl Match {
     pub(crate) fn request(&mut self, c: &Value) -> Result<Value, String> {
         let rev = self.rev;
         let data = match c["action"].as_str() {
+            Some("forecast") => {
+                json!({"rev":rev,"forecast":self.game.forecast(c["ms"].as_u64().unwrap_or(140),6)})
+            }
             Some("hint") => {
                 let (game, rev) = self.hint()?;
                 json!({"hint":game.best(4),"rev":rev})

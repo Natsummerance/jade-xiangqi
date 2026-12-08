@@ -1,5 +1,4 @@
-// A static deployment owns a Rust match in a dedicated Web Worker. No game
-// data is sent to a remote API or to another visitor's browser.
+// Local play stays in this tab. Online games use arena.ts and a separate server match.
 type Reply = { id: number; data?: any; error?: string };
 const waiting = new Map<
   number,

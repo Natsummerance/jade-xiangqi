@@ -9,3 +9,5 @@ web/public/audio/private/
 
 # Local synthesis work files, reference mappings and recordings
 /.local-stage/
+
+/.wrangler/

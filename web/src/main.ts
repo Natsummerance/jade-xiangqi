@@ -46,6 +46,24 @@ import {
 } from "./ui";
 import { edit, editorChange, editorClick } from "./editor";
 import { puzzles, openings } from "./library";
+import { arena, online } from "./arena";
+import {
+  trophies,
+  captures,
+  classics,
+  peace,
+  esc,
+  type RecordFile,
+} from "./salon";
+import {
+  robot,
+  decide,
+  robotPanel,
+  stopRobot,
+  modelSetup,
+  transcript,
+} from "./model";
+import "./salon.css";
 let g: Game,
   draft: Config,
   selected = -1,
@@ -54,7 +72,27 @@ let g: Game,
   working = false,
   received = Date.now(),
   page = "";
-type RecordFile = { board: Board; history: Step[]; name: string };
+const controlled = (c: string) =>
+  !g.arena && g.session === robot.session && robot.side === c;
+function hall() {
+  page = "online";
+  arena(async (game) => {
+    if (working || table.busy) return;
+    working = true;
+    try {
+      const n = game || (await localApi("state"));
+      dlg.close();
+      review = null;
+      stopRobot();
+      lobby(!game, n);
+      await update(n);
+      redraw();
+      rail();
+    } finally {
+      working = false;
+    }
+  }, view);
+}
 let review: RecordFile | null = null,
   frame = 0;
 const mine = (): RecordFile[] =>
@@ -113,11 +151,15 @@ function header() {
 function player(c: string) {
   const cpu = g.mode === "cvc" || (g.mode === "pve" && g.side !== c);
   const on = c === g.turn && !g.winner && !g.paused;
-  const who = cpu
-    ? t(c === "b" ? "zhuge" : "zhao")
-    : g.mode === "pve"
-      ? t("me")
-      : side(c);
+  const who = g.arena
+    ? esc(c === "r" ? g.arena.red : g.arena.black)
+    : controlled(c)
+      ? t("modelPlayer")
+      : cpu
+        ? t(c === "b" ? "zhuge" : "zhao")
+        : g.mode === "pve"
+          ? t("me")
+          : side(c);
   return (
     '<div class="player ' +
     c +
@@ -129,12 +171,18 @@ function player(c: string) {
     '</i></div><div class="who"><strong>' +
     who +
     "</strong><small>" +
-    (cpu ? t("cpu") + " · " + t("l" + g.level) : side(c) + " · " + t("human")) +
+    (controlled(c)
+      ? side(c) + " · AI"
+      : cpu
+        ? t("cpu") + " · " + t("l" + g.level)
+        : side(c) + " · " + t("human")) +
     '</small></div><div class="clock"><span id="time' +
     (c === "r" ? 0 : 1) +
     '"></span>' +
     (on
-      ? "<small><i></i>" + (cpu ? t("thinking") : t("turn")) + "</small>"
+      ? "<small><i></i>" +
+        (cpu || controlled(c) ? t("thinking") : t("turn")) +
+        "</small>"
       : "") +
     "</div></div>"
   );
@@ -171,7 +219,13 @@ function rail() {
     (o) => JSON.stringify(o.board) === JSON.stringify(g.config.board),
   );
   const watch = mode === "cvc";
-  let title = puzzle ? name(puzzle) : t(mode);
+  let title = g.arena
+    ? t(g.arena.role ? "online" : "spectate")
+    : robot.session === g.session
+      ? t("modelPlayer")
+      : puzzle
+        ? name(puzzle)
+        : t(mode);
   const status = g.winner
     ? g.winner === "draw"
       ? t("draw")
@@ -185,14 +239,20 @@ function rail() {
     '<section class="panel"><div class="inset"></div><div class="corners"><i></i><i></i><i></i><i></i></div>' +
     (review
       ? "<h2>" +
-        review.name +
+        esc(review.name) +
         '</h2><div class="ruleline">' +
         t("replay") +
         " · " +
+        '<input id="ply" aria-label="' +
+        t("ply") +
+        '" type="number" inputmode="numeric" min="0" max="' +
+        review.history.length +
+        '" value="' +
         frame +
-        " / " +
+        '"> / ' +
         review.history.length +
         "</div>" +
+        trophies(review.history.slice(0, frame)) +
         moveList(review.history, frame) +
         '<div class="actions">' +
         b("first", "StepBack", "") +
@@ -200,14 +260,19 @@ function rail() {
         b("next", "ChevronRight", t("next")) +
         b("last", "StepForward", "") +
         "</div>" +
-        b("live", "ArrowLeftRight", t("back"), "primary")
-      : '<button class="head" data-do="new">' +
+        b("branch", "Swords", t("branch"), "primary") +
+        b("live", "ArrowLeftRight", t("back"), "return-live")
+      : '<button class="head" data-do="' +
+        (g.arena ? "online" : "new") +
+        '">' +
         title +
         icon("ChevronDown") +
         '</button><div class="ruleline">' +
         (puzzle ? t("par").replace("{n}", String(puzzle.par)) : t(g.variant)) +
         "</div>" +
         player(table.flip ? "r" : "b") +
+        trophies(h) +
+        (robot.session === g.session && !g.arena ? robotPanel() : "") +
         '<div class="score"><div class="scoretop">' +
         icon("ScrollText") +
         "<strong>" +
@@ -220,33 +285,54 @@ function rail() {
         moveList(h) +
         "</div>" +
         player(table.flip ? "b" : "r") +
-        '<div class="actions">' +
-        b("undo", "Undo2", t("undo"), " ", !h.length ? "disabled" : "") +
-        (mode === "pve"
-          ? b(
-              "hint",
-              "Lightbulb",
-              t("hint"),
-              "",
-              g.cpu || g.paused || g.winner ? "disabled" : "",
-            )
-          : b(
-              "pause",
-              g.paused ? "Play" : "Pause",
-              g.paused ? t("continue") : t("pause"),
-            )) +
-        (watch
-          ? b("records", "ScrollText", t("records"))
-          : b(
-              "resign",
-              "Flag",
-              t("resign"),
-              "",
-              g.cpu || g.winner || g.paused ? "disabled" : "",
-            )) +
-        "</div>" +
-        b("new", "RefreshCw", t("new"), "primary")) +
+        (g.arena
+          ? '<div class="actions">' +
+            b("records", "ScrollText", t("records")) +
+            (g.arena.role
+              ? g.winner
+                ? b("saveCloud", "Save", t("saveCloud"))
+                : b("resign", "Flag", t("resign"))
+              : b("liveLocal", "House", t("back"))) +
+            "</div>" +
+            b("online", "Users", t("online"), "primary")
+          : '<div class="actions">' +
+            b("undo", "Undo2", t("undo"), " ", !h.length ? "disabled" : "") +
+            (mode === "pve"
+              ? b(
+                  "hint",
+                  "Lightbulb",
+                  t("hint"),
+                  "",
+                  g.cpu || g.paused || g.winner ? "disabled" : "",
+                )
+              : b(
+                  "pause",
+                  g.paused ? "Play" : "Pause",
+                  g.paused ? t("continue") : t("pause"),
+                )) +
+            (watch
+              ? b("records", "ScrollText", t("records"))
+              : b(
+                  "resign",
+                  "Flag",
+                  t("resign"),
+                  "",
+                  g.cpu || g.winner || g.paused ? "disabled" : "",
+                )) +
+            "</div>" +
+            b("new", "RefreshCw", t("new"), "primary"))) +
     "</section>";
+  const seek = document.querySelector<HTMLInputElement>("#ply");
+  if (seek) {
+    seek.onchange = () => {
+      if (review && Number.isInteger(seek.valueAsNumber))
+        view(review, seek.valueAsNumber);
+    };
+    seek.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") seek.blur();
+    };
+  }
   const list = $(".list");
   if (review) {
     const latest = $(".latest");
@@ -272,6 +358,13 @@ function redraw() {
   else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
 }
 async function api(action: string, params: object = {}) {
+  if (g?.arena && action !== "start")
+    return online(action, { ...params, id: g.arena.id });
+  if (g?.arena && action === "start")
+    params = { ...params, rev: (await localApi("state")).rev };
+  return localApi(action, params);
+}
+async function localApi(action: string, params: object = {}) {
   if (import.meta.env.VITE_STANDALONE === "1")
     return (await import("./standalone")).standaloneApi(action, params);
   const r = await fetch("/api", {
@@ -357,16 +450,17 @@ async function perform(id: string) {
   }
 }
 async function update(n: Game) {
-  if (g && g.rev === n.rev && g.session === n.session) return;
+  const changedRoom = g?.arena?.id !== n.arena?.id;
+  if (!changedRoom && g && g.rev === n.rev && g.session === n.session) return;
   received = Date.now();
   const prev = g,
-    newGame = !g || g.session !== n.session;
+    newGame = changedRoom || !g || g.session !== n.session;
   g = n;
   selected = -1;
   hint = null;
   if (newGame) {
     review = null;
-    table.flip = g.mode === "pve" && g.side === "b";
+    table.flip = g.arena?.role === "b" || (g.mode === "pve" && g.side === "b");
   }
   if (review) return;
   if (dlg.open || inLobby()) {
@@ -400,12 +494,13 @@ async function update(n: Game) {
       console.warn("Animation skipped", e);
       table.film = false;
     }
-    if (g.winner) sounds.play("win");
+    if (g.winner && g.winner !== "draw") sounds.play("win");
     else if (g.check && !alarm) sounds.play("check");
   }
   redraw();
   rail();
-  if (g.winner && !dlg.open) result();
+  if (prev && g.winner === "draw" && !dlg.open) await peace();
+  if (prev && g.winner && !dlg.open) result();
 }
 async function action(a: string, data: object = {}) {
   if (working || table.busy) return;
@@ -424,7 +519,10 @@ async function action(a: string, data: object = {}) {
       );
     } else {
       if (a === "start" || a === "resign") dlg.close();
-      if (a === "start") lobby(false, n);
+      if (a === "start") {
+        stopRobot();
+        lobby(false, n);
+      }
       if (a === "undo") sounds.play("undo");
       await update(n);
     }
@@ -445,6 +543,8 @@ function pick(i: number) {
     g.paused ||
     g.winner ||
     g.cpu ||
+    controlled(g.turn) ||
+    (g.arena && g.arena.role !== g.turn) ||
     dlg.open
   )
     return;
@@ -477,11 +577,18 @@ function result() {
   page = "result";
   modal(
     g.winner === "draw" ? t("draw") : side(g.winner!) + " " + t("wins"),
-    '<div class="buttons">' +
-      b("save", "BookMarked", t("saveGame")) +
+    (g.drawReason
+      ? '<p class="draw-reason">' + t("draw_" + g.drawReason) + "</p>"
+      : "") +
+      '<div class="buttons">' +
+      (g.arena?.role
+        ? b("saveCloud", "Save", t("saveCloud"))
+        : b("save", "BookMarked", t("saveGame"))) +
       b("replay", "History", t("replay")) +
       "</div>" +
-      b("again", "RefreshCw", t("again"), "primary"),
+      (g.arena
+        ? b("online", "Users", t("online"), "primary")
+        : b("again", "RefreshCw", t("again"), "primary")),
   );
 }
 function setup() {
@@ -502,7 +609,11 @@ function setup() {
           ),
         )
         .join("") +
+      '</div><div class="buttons network-options">' +
+      b("model", "Bot", t("modelPlayer")) +
+      b("online", "Users", t("online")) +
       "</div><h3>" +
+      (draft.board && v === "standard" ? t("branch") + " · " : "") +
       t("rules") +
       '</h3><div class="buttons">' +
       opts("variant", ["standard", "hidden", "flip", "custom"], v) +
@@ -604,6 +715,9 @@ function records() {
       b("replay", "History", t("current")) +
       b("save", "Save", t("saveGame")) +
       b("download", "Download", t("export")) +
+      '</div><div class="buttons network-options">' +
+      b("classics", "LibraryBig", t("classics"), "chosen") +
+      b("online", "LockKeyhole", t("cloudBooks")) +
       "</div><h3>" +
       t("opening") +
       '</h3><div class="catalog">' +
@@ -612,13 +726,14 @@ function records() {
       t("mine") +
       '</h3><div class="catalog">' +
       (mine()
-        .map((o, i) => b("saved:" + i, "ScrollText", o.name))
+        .map((o, i) => b("saved:" + i, "ScrollText", esc(o.name)))
         .join("") || "<p>" + t("none") + "</p>") +
       "</div>",
   );
 }
 const record = (): RecordFile => ({
   board: g.board,
+  config: g.config,
   history: g.history,
   name: new Date().toLocaleString(document.documentElement.lang),
 });
@@ -692,6 +807,87 @@ document.addEventListener("click", async (e) => {
     return;
   }
   switch (k) {
+    case "online":
+      hall();
+      break;
+    case "liveLocal":
+      await update(await localApi("state"));
+      break;
+    case "saveCloud":
+      if (g.arena)
+        try {
+          await online("save", { id: g.arena.id });
+          toast(t("saved"));
+          hall();
+        } catch {
+          toast(t("error"));
+        }
+      break;
+    case "model":
+      page = "model";
+      modelSetup(localApi, async (c) => {
+        const before = g;
+        await action("start", {
+          config: {
+            mode: "pvp",
+            variant: "standard",
+            ...(draft?.variant === "standard" && draft.board
+              ? { board: draft.board, turn: draft.turn }
+              : {}),
+          },
+        });
+        if (g === before) return -1;
+        table.flip = c.side === "r";
+        setTimeout(() => {
+          rail();
+          redraw();
+        }, 0);
+        return g.session;
+      });
+      break;
+    case "commentary":
+      page = k;
+      transcript();
+      break;
+    case "captures":
+      page = k;
+      captures(review ? review.history.slice(0, frame) : g.history);
+      break;
+    case "classics":
+      page = k;
+      await classics(view).catch(() => toast(t("error")));
+      break;
+    case "branch": {
+      if (!review) break;
+      const board = rewind(review.board, review.history, frame);
+      if (
+        board.some((p) => p?.endsWith("?")) ||
+        !board.includes("rK") ||
+        !board.includes("bK")
+      ) {
+        toast(t("invalid"));
+        break;
+      }
+      const turn =
+        review.history[frame]?.piece[0] ||
+        (review.history.at(-1)?.piece[0] === "r"
+          ? "b"
+          : review.history.length
+            ? "r"
+            : review.config?.turn || "r");
+      const custom = review.config?.variant === "custom";
+      draft = {
+        mode: "pve",
+        variant: custom ? "custom" : "standard",
+        board,
+        turn,
+        level: 4,
+        side: turn,
+        ...(custom ? { rules: review.config!.rules } : {}),
+      };
+      setup();
+      break;
+    }
     case "home":
       if (working) return;
       sounds.stopVoice();
@@ -723,9 +919,18 @@ document.addEventListener("click", async (e) => {
       };
       setup();
       break;
-    case "again":
+    case "again": {
+      const role = robot.session === g.session ? robot.side : "";
       await action("start", { config: g.config });
+      if (role) {
+        robot.session = g.session;
+        robot.side = role;
+        table.flip = role === "r";
+        redraw();
+        rail();
+      }
       break;
+    }
     case "mode":
       draft.mode = v;
       setup();
@@ -1008,7 +1213,11 @@ async function boot() {
   welcome(direct);
   const linkedStage = () => {
     if (working || table.busy) return;
-    if (location.hash === "#theatre") theatre();
+    if (location.hash === "#classics") {
+      page = "classics";
+      void classics(view).catch(() => toast(t("error")));
+    } else if (location.hash === "#online") hall();
+    else if (location.hash === "#theatre") theatre();
     else {
       const link = /^#history(?:\/([a-z]+)(?:\/(text|story))?)?$/.exec(
         location.hash,
@@ -1033,14 +1242,42 @@ async function boot() {
     focusLobby();
     if (
       !working &&
-      (location.hash === "#theatre" || /^#history(?:\/|$)/.test(location.hash))
+      (location.hash === "#classics" ||
+        location.hash === "#online" ||
+        location.hash === "#theatre" ||
+        /^#history(?:\/|$)/.test(location.hash))
     )
       history.replaceState(null, "", location.pathname + location.search);
   });
   setInterval(tick, 500);
-  let poll = false;
+  let poll = false,
+    lastNet = 0;
   setInterval(async () => {
     if (working || table.busy || poll || document.hidden || inLobby()) return;
+    const before = g;
+    const valid = () =>
+      g === before &&
+      !working &&
+      !table.busy &&
+      !dlg.open &&
+      !review &&
+      !inLobby() &&
+      !document.hidden &&
+      !g.paused &&
+      !g.winner &&
+      controlled(g.turn);
+    if (valid())
+      void decide(localApi, g, valid, (from, to) =>
+        action("move", { from, to }),
+      );
+    if (
+      g.arena &&
+      (g.winner ||
+        (dlg.open && page === "online") ||
+        Date.now() - lastNet < 1550)
+    )
+      return;
+    if (g.arena) lastNet = Date.now();
     poll = true;
     const rev = g.rev;
     try {
@@ -1050,6 +1287,7 @@ async function boot() {
         !working &&
         !table.busy &&
         !inLobby() &&
+        before === g &&
         rev === g.rev
       ) {
         working = true;

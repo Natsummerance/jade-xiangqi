@@ -13,6 +13,7 @@ use crate::game_rng;
 #[cfg(not(target_arch = "wasm32"))]
 use rand::thread_rng as game_rng;
 
+mod river;
 type Move = (usize, usize);
 const BLACK: u8 = 32;
 const MASK: u8 = 64;
@@ -251,6 +252,9 @@ impl Position {
         if king == OFF {
             return true;
         }
+        self.attacked(king, s, rules, true)
+    }
+    fn attacked(&self, king: usize, s: u8, rules: &Rules, general: bool) -> bool {
         let (kx, ky) = xy(king);
         let opp = other(s);
         for (i, &p) in self.board.iter().enumerate() {
@@ -260,7 +264,12 @@ impl Position {
             let (x, y) = xy(i);
             let (dx, dy) = (kx - x, ky - y);
             let (ax, ay) = (dx.abs(), dy.abs());
-            if rules.facing && kind(p) == b'K' && dx == 0 && self.between(i, king, 9) == 0 {
+            if general
+                && rules.facing
+                && kind(p) == b'K'
+                && dx == 0
+                && self.between(i, king, 9) == 0
+            {
                 return true;
             }
             if !rules.check {
@@ -461,6 +470,24 @@ pub struct Game {
     history: Vec<History>,
 }
 
+// Defensive pieces confined to their home half cannot check the opposing general.
+// Only adjudicate ordinary palace/river positions, after checking for stalemate.
+fn insufficient(p: &Position, r: &Rules) -> bool {
+    !r.hidden
+        && r.check
+        && r.facing
+        && p.board.iter().enumerate().all(|(i, &c)| {
+            if c == 0 {
+                return true;
+            }
+            let (x, y) = xy(i);
+            let k = kind(c);
+            matches!(k, b'K' | b'A' | b'B')
+                && r.get(c).movement == Some(k as char)
+                && home(y, side(c))
+                && (k == b'B' || ((3..=5).contains(&x) && !(3..=6).contains(&y)))
+        })
+}
 impl Game {
     pub fn new(mut config: Value) -> Result<Self, String> {
         if !config.is_object() {
@@ -580,6 +607,12 @@ impl Game {
         if moves.is_empty() {
             return Some(label(other(self.pos.turn)));
         }
+        if self.config["variant"] == "standard"
+            && self.config["rules"] == json!({})
+            && insufficient(&self.pos, &self.rules)
+        {
+            return Some("draw");
+        }
         let mut quiet = 0;
         let mut occurrences = 1;
         for (idx, h) in self.history.iter().enumerate().rev() {
@@ -618,6 +651,7 @@ impl Game {
         json!({
             "variant":self.config["variant"],"rules":self.config["rules"],
             "turn":label(self.pos.turn),"winner":winner,
+            "drawReason":if winner==Some("draw"){Some(if insufficient(&self.pos,&self.rules){"material"}else if self.history.iter().rev().take_while(|h|h.captured()==0 && h.revealed==0).count()>=120{"quiet"}else{"repetition"})}else{None},
             "check":self.pos.king(self.pos.turn)!=OFF && self.pos.threatened(self.pos.turn,&self.rules),
             "legal":moves,"board":self.pos.board.iter().copied().map(code).collect::<Vec<_>>(),
             "history":self.history.iter().map(History::view).collect::<Vec<_>>()
@@ -654,6 +688,63 @@ impl Game {
         } else {
             false
         }
+    }
+    pub fn forecast(&self, ms: u64, count: usize) -> Value {
+        let pos = self.pos;
+        let moves = pos.moves(&self.rules);
+        if self.outcome(&moves).is_some() {
+            return json!({"lines":[]});
+        }
+        if self.rules.hidden {
+            return json!({"method":"public-sampling","lines":self.best(2).map(|m|json!([{"mv":m}])).unwrap_or(json!([]))});
+        }
+        let start = Instant::now();
+        let limit = start + Duration::from_millis(ms.clamp(15, 1600));
+        let visits = if self.config["variant"] == "standard" {
+            river::search(pos, &self.rules, (ms as u32 * 2).clamp(32, 960))
+        } else {
+            HashMap::new()
+        };
+        let mut search = Search {
+            rules: &self.rules,
+            hypothetical: [0; 90],
+            table: HashMap::new(),
+            limit,
+            visits: 0,
+            extension: 2,
+        };
+        let mut rank: Vec<_> = moves
+            .iter()
+            .map(|&m| (m, -evaluate(&pos.after(m, 0), &self.rules), None))
+            .collect();
+        let mut depth = 0;
+        'depth: for d in 1..=6 {
+            let mut next = Vec::new();
+            for &(m, _, _) in &rank {
+                let child = pos.after(m, 0);
+                let Some(v) = search.negamax(&child, d - 1, 1, -MATE, MATE) else {
+                    break 'depth;
+                };
+                let reply = search.table.get(&child).map(|entry| entry.best);
+                next.push((m, -v, reply));
+            }
+            depth = d;
+            rank = next;
+            rank.sort_by_key(|(m, v, _)| std::cmp::Reverse((*v, visits.get(m).map(|a| a.0))));
+            if rank[0].1 >= MATE - 2 {
+                break;
+            }
+        }
+        rank.sort_by_key(|(m, v, _)| std::cmp::Reverse((*v, visits.get(m).map(|a| a.0))));
+        let lines: Vec<_> = rank
+            .into_iter()
+            .take(count.clamp(1, 12))
+            .map(|(m, score, reply)| {
+                let (n, q) = visits.get(&m).copied().unwrap_or_default();
+                json!({"mv":m,"score":score,"reply":reply,"visits":n,"value":q})
+            })
+            .collect();
+        json!({"method":"river+negamax","lines":lines,"depth":depth,"nodes":search.visits,"ms":start.elapsed().as_millis()})
     }
     pub fn best(&self, level: u8) -> Option<Move> {
         let moves = self.pos.moves(&self.rules);
@@ -951,6 +1042,14 @@ fn choose(
     };
     order(&pos, rules, &mut moves, None);
     let mut best = moves[0];
+    let priors = if !covered && level >= 4 && !rules.hidden {
+        river::search(pos, rules, if level == 5 { 1536 } else { 384 })
+    } else {
+        HashMap::new()
+    };
+    if let Some((&m, _)) = priors.iter().max_by_key(|(m, (v, _))| (*v, **m)) {
+        best = m
+    }
     if covered {
         // Complete each sample for every move or discard it. Partially evaluated
         // worlds would bias the decision towards the first move in the list.
@@ -988,11 +1087,17 @@ fn choose(
             order(&pos, rules, &mut moves, Some(best));
             for &m in &moves {
                 let child = search.next(&pos, m);
-                let Some(v) = search.negamax(&child, d - 1, 1, -MATE, -value) else {
+                // Keep tactical mate scores exact. The learned prior breaks near ties.
+                let bias = priors
+                    .get(&m)
+                    .map_or(0, |(n, q)| ((1. + *n as f32).ln() * 1.8 + q * 3.) as i32);
+                let Some(v) = search.negamax(&child, d - 1, 1, -MATE, (-value + bias).min(MATE))
+                else {
                     return Some(best);
                 };
-                if -v > value {
-                    value = -v;
+                let score = if v.abs() >= MATE - 100 { -v } else { -v + bias };
+                if score > value {
+                    value = score;
                     candidate = m;
                 }
                 if value >= MATE - 1 {
@@ -1091,6 +1196,29 @@ mod tests {
         let trapped = fixture(&[(4, "bK"), (84, "rK"), (14, "rR")], "b", json!({}));
         assert_eq!(trapped.view()["check"], false);
         assert_eq!(trapped.view()["winner"], "r");
+    }
+    #[test]
+    fn quiet_material_and_forecast() {
+        let mut g = Game::new(json!({})).unwrap();
+        let f = g.forecast(85, 5);
+        assert_eq!(f["lines"].as_array().unwrap().len(), 5);
+        for line in f["lines"].as_array().unwrap() {
+            assert!(g.view()["legal"].as_array().unwrap().contains(&line["mv"]))
+        }
+        for c in &mut g.pos.board {
+            if !matches!(kind(*c), b'K' | b'B' | b'A') {
+                *c = 0
+            }
+        }
+        g.pos.board[85] = 0;
+        g.pos.board[76] = b'K' - 64;
+        g.pos.kings[0] = 76;
+        g.pos.board[4] = 0;
+        g.pos.board[3] = BLACK | (b'K' - 64);
+        g.pos.kings[1] = 3;
+        assert_eq!(g.view()["drawReason"], "material");
+        g.pos.board[60] = b'P' - 64;
+        assert!(g.view()["winner"].is_null());
     }
     #[test]
     fn threefold_draw() {
@@ -1293,3 +1421,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod books;

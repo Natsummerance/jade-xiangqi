@@ -85,12 +85,12 @@ test("Local audio takes precedence and absent clips never fetch a missing privat
   assert.equal(local.narrators.length, 6);
   assert.equal(new Set(local.narrators.map((v) => v.id)).size, 6);
   for (const key of ["rK-fall", "bC-capture"])
-    assert.equal(local.lineUrl(key), "/audio/private/voice/" + key + ".mp3");
+    assert.equal(local.lineUrl(key), "/audio/game/voice/" + key + ".mp3");
   assert.equal(local.lineUrl("bN"), "/audio/voice/bN.mp3");
   for (const key of ["origins", "textorigins"])
     assert.equal(
       await local.narrationUrl("ink", key),
-      "/audio/private/history/ink/" + key + ".mp3",
+      "/audio/game/history/ink/" + key + ".mp3",
     );
   assert.equal(await local.narrationUrl("bell", "textorigins"), null);
 });
@@ -109,7 +109,7 @@ test("battle and defeat lines stay in the selected voice for both sides", async 
     ids,
   );
   for (const id of ids) {
-    const root = "/audio/private/cast/" + id + "/";
+    const root = "/audio/game/cast/" + id + "/";
     for (const side of "rb")
       for (const role of "KABNRCP") {
         const key = side + role;

@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "web"
-CAST = ROOT / "public" / "audio" / "private"
+CAST = ROOT / "public" / "audio" / "game"
 CHAPTERS = json.loads((ROOT / "src/chronicles/zh.json").read_text())
 NARRATORS = ("ink", "bell", "jade", "rain", "rouge", "dawn")
 

@@ -104,13 +104,13 @@ test(
         }
       };
     });
-    const hasCast = existsSync(root + "web/dist/audio/private/cast/ink/rK.mp3");
+    const hasCast = existsSync(root + "web/dist/audio/game/cast/ink/rK.mp3");
     const hear = async (name) => {
       if (!hasCast && name.endsWith("-fall")) return;
       const suffix = name.slice(2) + ".mp3";
       const exact =
         hasCast &&
-        existsSync(root + "web/dist/audio/private/cast/ink/" + name + ".mp3");
+        existsSync(root + "web/dist/audio/game/cast/ink/" + name + ".mp3");
       await p.waitForFunction(
         ({ suffix, exact, name }) =>
           window.spokenLines.some((url) =>
@@ -124,7 +124,7 @@ test(
         assert.ok(
           await p.evaluate(() =>
             window.spokenLines.every((url) =>
-              url.startsWith("/audio/private/cast/ink/"),
+              url.startsWith("/audio/game/cast/ink/"),
             ),
           ),
         );
@@ -149,7 +149,7 @@ test(
     assert.equal(await p.locator(".folio-voice option").count(), 6);
     const toggle = p.locator('[data-read="toggle"]');
     const seek = p.locator(".folio-track input");
-    if (existsSync(root + "web/dist/audio/private/history/ink/origins.mp3")) {
+    if (existsSync(root + "web/dist/audio/game/history/ink/origins.mp3")) {
       await p.waitForSelector(".folio-track input:enabled");
       await p.selectOption(".folio-rate select", "1.5");
       await toggle.click();
@@ -185,7 +185,7 @@ test(
     );
     assert.equal(Number(await seek.inputValue()), 0);
     if (
-      existsSync(root + "web/dist/audio/private/history/ink/textorigins.mp3")
+      existsSync(root + "web/dist/audio/game/history/ink/textorigins.mp3")
     ) {
       await p.waitForSelector(".folio-track input:enabled");
       await seek.press("PageUp");

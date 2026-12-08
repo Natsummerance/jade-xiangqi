@@ -1,0 +1,514 @@
+[
+  {
+    "decisive": 30,
+    "games": 60,
+    "generation": 1,
+    "mse": 0.3534817397594452,
+    "policy_ce": 2.7685599327087402,
+    "positions": 7423
+  },
+  {
+    "decisive": 30,
+    "games": 60,
+    "generation": 2,
+    "mse": 0.32664012908935547,
+    "policy_ce": 2.7397730350494385,
+    "positions": 7324
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 3,
+    "mse": 0.4811864197254181,
+    "policy_ce": 2.577214002609253,
+    "positions": 5844
+  },
+  {
+    "decisive": 51,
+    "games": 60,
+    "generation": 4,
+    "mse": 0.6901170611381531,
+    "policy_ce": 2.3002185821533203,
+    "positions": 3903
+  },
+  {
+    "decisive": 36,
+    "games": 60,
+    "generation": 5,
+    "mse": 0.4268089234828949,
+    "policy_ce": 2.34008526802063,
+    "positions": 4272
+  },
+  {
+    "decisive": 45,
+    "games": 60,
+    "generation": 6,
+    "mse": 0.588154137134552,
+    "policy_ce": 2.2126729488372803,
+    "positions": 3153
+  },
+  {
+    "decisive": 38,
+    "games": 60,
+    "generation": 7,
+    "mse": 0.5002284646034241,
+    "policy_ce": 2.198547124862671,
+    "positions": 4114
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 8,
+    "mse": 0.604243814945221,
+    "policy_ce": 2.1866443157196045,
+    "positions": 3328
+  },
+  {
+    "decisive": 43,
+    "games": 60,
+    "generation": 9,
+    "mse": 0.5844680070877075,
+    "policy_ce": 2.192453622817993,
+    "positions": 3395
+  },
+  {
+    "decisive": 43,
+    "games": 60,
+    "generation": 10,
+    "mse": 0.6218710541725159,
+    "policy_ce": 2.235591411590576,
+    "positions": 3439
+  },
+  {
+    "decisive": 43,
+    "games": 60,
+    "generation": 11,
+    "mse": 0.6078654527664185,
+    "policy_ce": 2.2557566165924072,
+    "positions": 3456
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 12,
+    "mse": 0.49471431970596313,
+    "policy_ce": 2.275620698928833,
+    "positions": 3686
+  },
+  {
+    "decisive": 45,
+    "games": 60,
+    "generation": 13,
+    "mse": 0.6279680728912354,
+    "policy_ce": 2.3048388957977295,
+    "positions": 3198
+  },
+  {
+    "decisive": 44,
+    "games": 60,
+    "generation": 14,
+    "mse": 0.5962312817573547,
+    "policy_ce": 2.2912566661834717,
+    "positions": 3461
+  },
+  {
+    "decisive": 34,
+    "games": 60,
+    "generation": 15,
+    "mse": 0.39682865142822266,
+    "policy_ce": 2.316002607345581,
+    "positions": 3591
+  },
+  {
+    "decisive": 42,
+    "games": 60,
+    "generation": 16,
+    "mse": 0.5727556943893433,
+    "policy_ce": 2.310783624649048,
+    "positions": 3096
+  },
+  {
+    "decisive": 36,
+    "games": 60,
+    "generation": 17,
+    "mse": 0.48693305253982544,
+    "policy_ce": 2.2756917476654053,
+    "positions": 3221
+  },
+  {
+    "decisive": 31,
+    "games": 60,
+    "generation": 18,
+    "mse": 0.3795575797557831,
+    "policy_ce": 2.3447577953338623,
+    "positions": 3366
+  },
+  {
+    "decisive": 35,
+    "games": 60,
+    "generation": 19,
+    "mse": 0.4269583821296692,
+    "policy_ce": 2.23685359954834,
+    "positions": 3640
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 20,
+    "mse": 0.5417560935020447,
+    "policy_ce": 2.2405240535736084,
+    "positions": 3252
+  },
+  {
+    "decisive": 45,
+    "games": 60,
+    "generation": 21,
+    "mse": 0.5981184840202332,
+    "policy_ce": 2.2923312187194824,
+    "positions": 2838
+  },
+  {
+    "decisive": 39,
+    "games": 60,
+    "generation": 22,
+    "mse": 0.4978673458099365,
+    "policy_ce": 2.3132901191711426,
+    "positions": 2873
+  },
+  {
+    "decisive": 47,
+    "games": 60,
+    "generation": 23,
+    "mse": 0.6743126511573792,
+    "policy_ce": 2.302462100982666,
+    "positions": 2973
+  },
+  {
+    "decisive": 44,
+    "games": 60,
+    "generation": 24,
+    "mse": 0.6608166694641113,
+    "policy_ce": 2.2302162647247314,
+    "positions": 3231
+  },
+  {
+    "decisive": 38,
+    "games": 60,
+    "generation": 25,
+    "mse": 0.579591691493988,
+    "policy_ce": 2.3741350173950195,
+    "positions": 3324
+  },
+  {
+    "decisive": 34,
+    "games": 60,
+    "generation": 26,
+    "mse": 0.46592414379119873,
+    "policy_ce": 2.2946367263793945,
+    "positions": 3428
+  },
+  {
+    "decisive": 39,
+    "games": 60,
+    "generation": 27,
+    "mse": 0.5346276164054871,
+    "policy_ce": 2.350386381149292,
+    "positions": 3245
+  },
+  {
+    "decisive": 43,
+    "games": 60,
+    "generation": 28,
+    "mse": 0.6289072036743164,
+    "policy_ce": 2.2343688011169434,
+    "positions": 2902
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 29,
+    "mse": 0.5715413093566895,
+    "policy_ce": 2.2920548915863037,
+    "positions": 3384
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 30,
+    "mse": 0.5028377175331116,
+    "policy_ce": 2.4022793769836426,
+    "positions": 3232
+  },
+  {
+    "decisive": 37,
+    "games": 60,
+    "generation": 31,
+    "mse": 0.5202614068984985,
+    "policy_ce": 2.4126505851745605,
+    "positions": 3572
+  },
+  {
+    "decisive": 37,
+    "games": 60,
+    "generation": 32,
+    "mse": 0.4539145231246948,
+    "policy_ce": 2.4597201347351074,
+    "positions": 3673
+  },
+  {
+    "decisive": 41,
+    "games": 60,
+    "generation": 33,
+    "mse": 0.5808863043785095,
+    "policy_ce": 2.3835058212280273,
+    "positions": 3428
+  },
+  {
+    "decisive": 32,
+    "games": 60,
+    "generation": 34,
+    "mse": 0.461395263671875,
+    "policy_ce": 2.4583520889282227,
+    "positions": 3421
+  },
+  {
+    "decisive": 37,
+    "games": 60,
+    "generation": 35,
+    "mse": 0.5634487271308899,
+    "policy_ce": 2.3959262371063232,
+    "positions": 3308
+  },
+  {
+    "decisive": 38,
+    "games": 60,
+    "generation": 36,
+    "mse": 0.5346786379814148,
+    "policy_ce": 2.3873658180236816,
+    "positions": 3460
+  },
+  {
+    "decisive": 40,
+    "games": 60,
+    "generation": 37,
+    "mse": 0.6276684403419495,
+    "policy_ce": 2.4018757343292236,
+    "positions": 3556
+  },
+  {
+    "decisive": 37,
+    "games": 60,
+    "generation": 38,
+    "mse": 0.42771032452583313,
+    "policy_ce": 2.2750725746154785,
+    "positions": 3615
+  },
+  {
+    "decisive": 40,
+    "games": 60,
+    "generation": 39,
+    "mse": 0.4746840298175812,
+    "policy_ce": 2.3759515285491943,
+    "positions": 3699
+  },
+  {
+    "decisive": 39,
+    "games": 60,
+    "generation": 40,
+    "mse": 0.5273724794387817,
+    "policy_ce": 2.3153040409088135,
+    "positions": 3615
+  },
+  {
+    "decisive": 45,
+    "games": 60,
+    "generation": 41,
+    "mse": 0.709230899810791,
+    "policy_ce": 2.409201145172119,
+    "positions": 3475
+  },
+  {
+    "decisive": 33,
+    "games": 60,
+    "generation": 42,
+    "mse": 0.44641709327697754,
+    "policy_ce": 2.4473180770874023,
+    "positions": 4045
+  },
+  {
+    "decisive": 40,
+    "games": 60,
+    "generation": 43,
+    "mse": 0.6023235321044922,
+    "policy_ce": 2.351991653442383,
+    "positions": 3365
+  },
+  {
+    "decisive": 37,
+    "games": 60,
+    "generation": 44,
+    "mse": 0.471364289522171,
+    "policy_ce": 2.3233680725097656,
+    "positions": 3368
+  },
+  {
+    "decisive": 36,
+    "games": 60,
+    "generation": 45,
+    "mse": 0.48541462421417236,
+    "policy_ce": 2.3705551624298096,
+    "positions": 4094
+  },
+  {
+    "decisive": 40,
+    "games": 60,
+    "generation": 46,
+    "mse": 0.528967022895813,
+    "policy_ce": 2.443272829055786,
+    "positions": 3727
+  },
+  {
+    "decisive": 39,
+    "games": 60,
+    "generation": 47,
+    "mse": 0.5501137375831604,
+    "policy_ce": 2.4269914627075195,
+    "positions": 3810
+  },
+  {
+    "decisive": 40,
+    "games": 60,
+    "generation": 48,
+    "mse": 0.49546629190444946,
+    "policy_ce": 2.3147096633911133,
+    "positions": 3871
+  },
+  {
+    "decisive": 45,
+    "games": 60,
+    "generation": 49,
+    "mse": 0.5981552004814148,
+    "policy_ce": 2.3330280780792236,
+    "positions": 3698
+  },
+  {
+    "decisive": 46,
+    "games": 60,
+    "generation": 50,
+    "mse": 0.5808841586112976,
+    "policy_ce": 2.169646978378296,
+    "positions": 3749
+  },
+  {
+    "decisive": 55,
+    "games": 60,
+    "generation": 51,
+    "mse": 0.8107065558433533,
+    "policy_ce": 2.2979488372802734,
+    "positions": 3261
+  },
+  {
+    "decisive": 49,
+    "games": 60,
+    "generation": 52,
+    "mse": 0.679996907711029,
+    "policy_ce": 2.189732789993286,
+    "positions": 3294
+  },
+  {
+    "decisive": 51,
+    "games": 60,
+    "generation": 53,
+    "mse": 0.7250314950942993,
+    "policy_ce": 2.132333993911743,
+    "positions": 2784
+  },
+  {
+    "decisive": 51,
+    "games": 60,
+    "generation": 54,
+    "mse": 0.7172604203224182,
+    "policy_ce": 2.207368850708008,
+    "positions": 3296
+  },
+  {
+    "decisive": 54,
+    "games": 60,
+    "generation": 55,
+    "mse": 0.7927295565605164,
+    "policy_ce": 2.156395196914673,
+    "positions": 3149
+  },
+  {
+    "decisive": 53,
+    "games": 60,
+    "generation": 56,
+    "mse": 0.7026736736297607,
+    "policy_ce": 2.198173761367798,
+    "positions": 3308
+  },
+  {
+    "decisive": 54,
+    "games": 60,
+    "generation": 57,
+    "mse": 0.7956064939498901,
+    "policy_ce": 2.2753713130950928,
+    "positions": 3229
+  },
+  {
+    "decisive": 54,
+    "games": 60,
+    "generation": 58,
+    "mse": 0.7942368984222412,
+    "policy_ce": 2.3464765548706055,
+    "positions": 2980
+  },
+  {
+    "decisive": 55,
+    "games": 60,
+    "generation": 59,
+    "mse": 0.7419463396072388,
+    "policy_ce": 2.39508318901062,
+    "positions": 3195
+  },
+  {
+    "decisive": 51,
+    "games": 60,
+    "generation": 60,
+    "mse": 0.7067555785179138,
+    "policy_ce": 2.394308090209961,
+    "positions": 3404
+  },
+  {
+    "decisive": 50,
+    "games": 60,
+    "generation": 61,
+    "mse": 0.6756048798561096,
+    "policy_ce": 2.1477160453796387,
+    "positions": 3599
+  },
+  {
+    "decisive": 54,
+    "games": 60,
+    "generation": 62,
+    "mse": 0.7398747801780701,
+    "policy_ce": 2.298340082168579,
+    "positions": 3136
+  },
+  {
+    "decisive": 52,
+    "games": 60,
+    "generation": 63,
+    "mse": 0.7995859384536743,
+    "policy_ce": 2.2747671604156494,
+    "positions": 3087
+  },
+  {
+    "decisive": 52,
+    "games": 60,
+    "generation": 64,
+    "mse": 0.7484729886054993,
+    "policy_ce": 2.1892201900482178,
+    "positions": 3367
+  }
+]

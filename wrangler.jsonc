@@ -1,0 +1,18 @@
+{
+  "name": "jade-xiangqi",
+  "main": "cloud/index.js",
+  "compatibility_date": "2026-06-01",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./.local-stage/deploy/jade-xiangqi",
+    "binding": "ASSETS",
+    "run_worker_first": ["/arena"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jade-xiangqi-arena",
+      "database_id": "48c5ca12-859f-4f36-a3bb-c097baf480b3"
+    }
+  ]
+}

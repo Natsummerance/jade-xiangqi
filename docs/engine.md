@@ -72,3 +72,20 @@
 [棋谱库](../web/src/data/library.json)有六条各十手的开局示例，命名和起手参考[常规布局分类](https://www.xqinenglish.com/index.php?Itemid=511&catid=226&id=896&lang=en&option=com_content&view=article)和[布局术语](https://www.xiangqi.com/articles/glossary-of-basic-xiangqi-chinese-chess-opening-systems)。后续行棋用于演示，未标作名家实战。九道原创残局均为红先，按红方将杀所需的着数计步。
 
 运行 `cargo test --release -- --include-ignored` 可以执行全部回归测试。测试直接读取前端题库，逐手重放开局，遍历每题的黑方应对，检查最短将杀步数、唯一首着与高级提示。标准初始局面的一至四层合法走法树节点应依次为 44、1,920、79,666 和 3,290,240，参见[公开对拍数据](https://github.com/rhevorn/xiangqi-vision)。
+
+## 自博弈训练与实测
+
+[River 源码](../src/engine/river.rs)借鉴 [AlphaZero 论文](https://arxiv.org/abs/1712.01815)的自博弈、策略和价值学习。为在手机和浏览器内运行，采用人工局面特征、小型神经网络与传统估值混合的方案。策略网络给合法走法打分，价值网络估计行棋方优势，两者各有 16 个输入和 12 个 tanh 隐藏单元。PUCT 叶节点混合 68% 网络值与 32% 传统估值。策略考虑吃子、反吃风险、位置与将军等。高级和大师分别执行 384 和 1,536 次模拟，在接近等分的着法间用访问次数和价值辅助选择。将杀评分不附加该偏置。暗棋继续采用公开信息抽样。
+
+每代用当前权重进行 60 局自博弈，训练 64 代，合计 3,840 局、229,230 个位置。三分之一从完整开局开始，其余尝试随机减子，双方已有将军的非法练习局面回退到标准开局。每步 80 次模拟，加入根节点探索噪声。策略目标取根节点的访问分布，价值目标取胜负和。训练中超过 160 步的未完局按和棋计。随仓库发布[模型权重](../models/river.json)与[各代统计](../models/training.json)。重训会覆盖两份文件，重新构建后生效。
+
+```sh
+JADE_TRAIN=1 cargo test --locked --release train_river -- --ignored --nocapture
+JADE_ARENA=holdout cargo test --locked --release paired_river -- --ignored --nocapture
+cargo build --release --locked
+sh scripts/build-wasm.sh
+```
+
+盲测用与开发对测不同的 100 个固定种子，各随机走 10 步合法开局后交换红黑。训练后权重与同结构的随机初始权重各用每步 80 次模拟，其他搜索条件一致。200 局结果为 97 胜、62 和、41 负，得分率 64%。达到 160 步上限也算和棋。该对比只测小网络在同一 PUCT 搜索中的效果，不能推算等级分、职业水平或对其他引擎的胜率。
+
+标准棋规增加保守的无进攻子力判和。先检查无合法走法，困毙仍判负。双方都只剩处于本方正常区域的将帅、士仕、象相时判和。其他堡垒与理论和局没有接入完整残局库。三次重复与 120 步限制仍适用。

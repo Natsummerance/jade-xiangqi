@@ -15,7 +15,7 @@ test(
     const outDir = await mkdtemp(join(tmpdir(), "jade-site-"));
     t.after(() => rm(outDir, { recursive: true, force: true }));
     process.env.VITE_STANDALONE = "1";
-    delete process.env.JADE_PUBLISH_DUBS;
+    process.env.JADE_PUBLISH_DUBS = "0";
     await build({
       root: web,
       logLevel: "error",
