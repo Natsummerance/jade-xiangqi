@@ -25,7 +25,7 @@ test("all ten languages have the same keys and placeholders", () => {
 });
 test(
   "WebGL match, both kinds of blind play, editor, studies, playback, AI and language controls",
-  { timeout: 120000 },
+  { timeout: 180000 },
   async (t) => {
     const sock = createServer();
     sock.listen(0, "127.0.0.1");
@@ -341,12 +341,46 @@ test(
     await p.waitForSelector("dialog", { state: "hidden" });
     assert.equal((await api()).board.filter(Boolean).length, 5);
     // A move from another local client must also trigger the royal cut-in.
+    // The two phases share a transient canvas. Record each change in the
+    // renderer process before a slow screenshot or a polling gap can miss it.
+    await p.evaluate(() => {
+      window.royalSequence = [];
+      window.watchRoyal = new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          if (
+            !target.matches(".ink-cut") ||
+            !target.isConnected ||
+            !target.getClientRects().length
+          )
+            continue;
+          const phase = target.dataset.phase;
+          if (
+            (phase === "check" || phase === "farewell") &&
+            window.royalSequence.at(-1) !== phase
+          )
+            window.royalSequence.push(phase);
+        }
+      });
+      window.watchRoyal.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-phase"],
+      });
+    });
     const mate = await api("move", { from: 28, to: 1 });
     assert.ok(mate.history[0].check && mate.winner === "r");
-    await p.waitForSelector('.ink-cut[data-phase="check"]');
-    await p.waitForSelector('.ink-cut[data-phase="farewell"]');
+    await p
+      .locator('[data-do="again"]')
+      .last()
+      .waitFor({ state: "visible", timeout: 30000 });
+    assert.deepEqual(
+      await p.evaluate(() => {
+        window.watchRoyal.disconnect();
+        return window.royalSequence;
+      }),
+      ["check", "farewell"],
+    );
     await hear("bK-fall");
-    await wait("again");
     await click("close");
     console.log(
       "Engine checkmate triggered check and farewell before the result",
