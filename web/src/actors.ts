@@ -1,3 +1,4 @@
+import { adorn, bindSilk, fitSilk, silk, gust, crest } from "./actors/chasing";
 import { opera } from "./actors/opera";
 import { dressMaterial } from "./actors/finish";
 import * as T from "three";
@@ -30,6 +31,12 @@ function sculpt(sun: boolean, kind: string) {
   if (kind === "N" || kind === "B") beast(s, body, kind);
   else if (kind === "R" || kind === "C") relic(s, body, kind);
   else court(s, body, kind);
+  const upper = body.getObjectByName("upper") as T.Group;
+  adorn(s, upper, kind);
+  silk(s, upper, kind);
+  if ("KAP".includes(kind))
+    for (const d of sides)
+      crest(s, body.getObjectByName("arm" + d) as T.Group, d, kind);
   return s.finish();
 }
 
@@ -65,6 +72,7 @@ export function createActor(code: string): T.Group {
       o.material = materials.get(o.material)!;
     }
   });
+  bindSilk(root);
   rigs.set(root, { kind, sun, links });
   poseActor(root, 0, "move");
   return root;
@@ -123,12 +131,25 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
       const eye = links.get("eye" + d)?.object,
         brow = links.get("brow" + d)?.object;
       if (eye) eye.scale.y *= 1 - 0.953 * close;
+      const iris = at("iris" + d);
+      iris.position.x += 0.0034 * dir * (lunge - prep) + 0.0016 * turn;
+      iris.position.y -= 0.0017 * (impact + gather);
+      iris.scale.x *= 1 - 0.044 * gather;
+      const fringe = at("wisp" + d);
+      fringe.rotation.x += 0.128 * beat + 0.25 * lunge - 0.095 * stride;
+      fringe.rotation.z += d * (0.082 * beat + 0.22 * gather) + 0.064 * sweep;
+      const ear = at("earring" + d);
+      ear.rotation.x += 0.3 * stride + 0.42 * prep - 0.48 * lunge;
+      ear.rotation.z += 0.26 * sweep + d * 0.12 * beat;
       if (brow) {
         brow.rotation.z +=
           d * (0.147 * gather + 0.092 * lunge - 0.15 * stagger);
         brow.position.y += 0.008 * beat - 0.009 * prep;
       }
     }
+    const mouth = at("mouth");
+    mouth.scale.y = 1 + 0.42 * impact + 0.52 * lunge - 0.11 * prep;
+    mouth.position.y -= 0.0056 * lunge;
     const cape = at("cape");
     cape.rotation.x +=
       0.22 * beat + 0.093 * stride + 0.327 * lunge - 0.14 * fade;
@@ -360,6 +381,8 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
     );
     fate.position.y = Math.max(0, 0.088 * impact + 0.244 * fade);
   }
+  gust(at, k, t, lunge + impact, stagger);
+  fitSilk(root);
 }
 
 // Cross-fade the arrival and the anticipation on the rig, before sampling the
@@ -401,4 +424,5 @@ export function approachPose(root: T.Group, t: number, local: number) {
     o.quaternion.slerp(a.q, 1 - blend);
     o.scale.lerp(a.s, 1 - blend);
   }
+  fitSilk(root);
 }

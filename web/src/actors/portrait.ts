@@ -134,8 +134,8 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
   }
   const front = (x: number, y: number, d = 0): V => [x, y, skinZ(x, y) + d];
   R.surface(
-    92,
-    64,
+    168,
+    104,
     (u, v) => {
       // Concentrate angular samples across the face, using fewer on the covered occiput.
       const a = 2 * u - 1,
@@ -288,7 +288,9 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
             ? 0.025
             : 0.012;
     const eyeOrigin: V = [d * 0.092, eyeY, 0.189];
-    const eye = new Relief(s.joint(head, "eye" + d, eyeOrigin), eyeOrigin);
+    const socket = s.joint(head, "eye" + d, eyeOrigin);
+    const eye = new Relief(socket, eyeOrigin);
+    const lens = new Relief(s.joint(socket, "iris" + d), eyeOrigin);
     const center = (u: number) => eyeY + (u - 0.46) * rising;
     const open = (u: number) => Math.pow(Math.max(0, 4 * u * (1 - u)), 0.82);
     const lid = (u: number, upper: boolean) =>
@@ -314,9 +316,9 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
       depth: number,
       paint: (u: number, v: number) => number | ReturnType<typeof eye.tint>,
     ) {
-      eye.surface(
-        21,
-        7,
+      lens.surface(
+        48,
+        14,
         (u, v) => {
           const a = u * 2 - 1,
             q = cx + a * ((rx * size) / length),
@@ -340,14 +342,65 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
         .tint(iris, ink, 0.05 + 0.86 * v)
         .multiplyScalar(1.11 + 0.25 * cos(80 * u)),
     );
+    // Striated, convex iris. The spokes are clipped to the curved lids.
+    const radial = (angle: number, r: number, dz: number) => {
+      const q = cx + (rx * r * cos(angle)) / length;
+      const y = cy + ry * r * sin(angle);
+      return eyePt(q, Math.min(lid(q, true), Math.max(lid(q, false), y)), dz);
+    };
+    for (let j = 0; j < 62; j++) {
+      const a = (tau * j) / 62;
+      lens.surface(
+        2,
+        4,
+        (u, v) =>
+          radial(
+            a + 0.045 * (u - 0.5) + 0.067 * sin(4 * v + j),
+            0.46 + v * (0.31 + 0.094 * sin(13 * j)),
+            0.00265 + 0.00022 * sin(Math.PI * v),
+          ),
+        (u, v) => eye.tint(iris, j % 2 ? 0xffd97f : ink, 0.48 * (1 - v)),
+      );
+    }
     disc(0.52, 0.0032, () => 0x100f19);
     const glint = eyePt(cx - 0.058 * d, cy + ry * 0.25, 0.004);
-    eye.oval(glint, [0.0065, 0.0065, 0.0025], 0xfffefa);
-    eye.oval(
+    lens.oval(glint, [0.0065, 0.0065, 0.0025], 0xfffefa);
+    lens.oval(
       eyePt(cx + 0.07 * d, cy - ry * 0.42, 0.004),
       [0.0028, 0.0028, 0.002],
       0xffebc9,
     );
+    lens.bake("iris", 0.205);
+    for (const top of [false, true]) {
+      const line = (q: number, offset: number) =>
+        eyePt(q, lid(q, top) + offset, 0.0021);
+      eye.lock(
+        [0.08, 0.22, 0.39, 0.58, 0.74, 0.87, 0.94].map((q) =>
+          line(q, top ? -0.001 : 0.001),
+        ),
+        top ? 0.0011 : 0.0014,
+        top ? ink : 0xf1c991,
+        eyeWhite,
+        { n: 21, root: 0.12, end: 0.05 },
+      );
+      const count = top ? (young ? 14 : 10) : 6;
+      for (let j = 0; j < count; j++) {
+        const q = 0.32 + (0.62 * j) / count;
+        const offset =
+          (top ? 1 : -1) * (0.0028 + 0.008 * q * q) * (young ? 1.32 : 0.8);
+        eye.lock(
+          [
+            line(q, 0),
+            eyePt(q + 0.018, lid(q, top) + offset * 0.44, 0.0038),
+            eyePt(q + 0.041, lid(q, top) + offset, 0.005),
+          ],
+          top ? 0.00145 : 0.00082,
+          ink,
+          hair,
+          { n: 4, root: 0.8, end: 0.04 },
+        );
+      }
+    }
     for (const top of [false, true]) {
       eye.surface(
         26,
@@ -437,7 +490,62 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
         browColor,
       );
     }
+    for (let j = 0; j < 32; j++) {
+      const u = 0.012 + (0.82 * j) / 32,
+        y = ((j % 3) - 1) * 0.003;
+      brow.lock(
+        [0, 0.055, 0.127].map((a, i) =>
+          front(
+            d * (0.022 + 0.15 * (u + a)),
+            browY(u + a) + y + (i - 1) * 0.004,
+            0.007 + 0.002 * sin(Math.PI * u),
+          ),
+        ),
+        0.00125,
+        browColor,
+        R.tint(hair, ray, 0.47),
+        { n: 6, end: 0.048 },
+      );
+    }
     brow.bake("brows");
+    const pend = s.joint(head, "earring" + d, [0.222 * d, -0.042, 0.002]);
+    s.hoop(pend, "metal", [0, -0.025, 0], 0.022, 0.0035, [0, 0.59 * d, 0]);
+    const drops = young ? 5 : king ? 2 : 3;
+    for (let i = 0; i < drops; i++)
+      s.oval(
+        pend,
+        i % 2 ? "jade" : "light",
+        [0, -0.052 - i * 0.011, 0],
+        [0.0056, 0.0061, 0.0056],
+      );
+    s.gem(
+      pend,
+      fox ? "fire" : "jade",
+      [0, -0.068 - drops * 0.011, 0],
+      [0.011, 0.021, 0.012],
+    );
+    const strand = s.joint(head, "wisp" + d, [d * 0.178, 0.126, 0.118]);
+    const fine = new Relief(strand);
+    for (let j = 0; j < 14; j++) {
+      const f = j / 14,
+        drop = young ? 0.296 : king ? 0.19 : 0.23;
+      const wave = Array.from({ length: 7 }, (_, i): V => {
+        const q = i / 6;
+        return [
+          d * (0.034 * q + 0.009 * sin(5 * q + f) + 0.018 * f - 0.023 * q * q),
+          -drop * q * (0.76 + 0.22 * f + 0.048 * sin(4 * j)),
+          0.003 + 0.025 * q + 0.028 * sin(3 * q) - 0.032 * f,
+        ];
+      });
+      fine.lock(
+        wave,
+        j % 3 ? 0.0026 : 0.0052,
+        hair,
+        R.tint(hair, ray, 0.48 + 0.36 * f),
+        { n: 15, root: 0.69, end: 0.022, flat: 0.38, groove: true },
+      );
+    }
+    fine.bake("locks", 0.42);
     if (king)
       for (let i = 0; i < 2; i++)
         R.lock(
@@ -464,8 +572,10 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
       (fox ? 0.004 * a : 0)
     );
   }
+  const lipPivot: V = [0, -0.125, 0.175];
+  const lips = new Relief(s.joint(head, "mouth", lipPivot), lipPivot);
   for (const top of [false, true])
-    R.surface(
+    lips.surface(
       24,
       5,
       (u, v) => {
@@ -482,7 +592,7 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
       },
       top ? lip : R.tint(lip, skin, young ? 0.31 : 0.48),
     );
-  R.lock(
+  lips.lock(
     [0, 0.19, 0.43, 0.5, 0.57, 0.81, 1].map((q) =>
       front((q * 2 - 1) * lipWidth, mouth(q), 0.004),
     ),
@@ -491,6 +601,8 @@ export function portrait(s: Atelier, head: Group, kind: string): void {
     ink,
     { root: 0.43, end: 0.4, n: 18 },
   );
+  lips.bake("lip", 0.37);
+
   // Symmetric forehead blossoms, rivulets of jade and fox-red temple markings.
   if (fox || lady) {
     const rouge = fox ? 0xbf2340 : 0xcb2333;
@@ -594,6 +706,20 @@ function hairStyle(
         n: 12,
         bend: 0.3,
       });
+      if (i > 2)
+        for (let j = 0; j < 3; j++) {
+          const silk = path.map(([x, y, z], k): V => [
+            x * 1.046 + d * 0.006 * sin(j * 2 + k),
+            y + 0.005 * j - 0.019 * (1 - k / 4) ** 3,
+            z * 1.05 + 0.008 * cos(k + j),
+          ]);
+          H.lock(silk, 0.00175 + 0.0004 * j, hair, H.tint(hair, ray, 0.66), {
+            root: 0.047,
+            end: 0.11,
+            n: 10,
+            bend: 0.29,
+          });
+        }
       if (i > 5) {
         const medium = path.map(([x, y, z], j): V => [
           x * 0.94 - d * 0.009,

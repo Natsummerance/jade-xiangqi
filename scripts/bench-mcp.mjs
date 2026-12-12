@@ -72,7 +72,7 @@ try {
     const t = performance.now();
     const turn = await tool("xiangqi_turn", {
       compact: true,
-      ms: 140,
+      ms: Number(process.env.JADE_BENCH_MS || 70),
       count: 5,
     });
     if (turn.winner) break;

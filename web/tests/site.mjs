@@ -71,6 +71,37 @@ test(
     await p.keyboard.press("Space");
     await p.waitForSelector("#loading", { state: "detached" });
     assert.equal(await p.locator("main").isVisible(), false);
+    await p.waitForSelector(".autumn");
+    const wind = () =>
+      p
+        .locator(".autumn")
+        .evaluate((el) => el.toDataURL("image/jpeg", 0.15).slice(-18000));
+    const first = await wind();
+    await p.waitForTimeout(280);
+    assert.notEqual(await wind(), first);
+    await launch("theatre");
+    await press("gallery");
+    assert.equal(await p.locator("[data-figure]").count(), 14);
+    await p.locator('[data-figure="bP"]').tap();
+    await p.locator('[data-pose="execute"]').tap();
+    const glow = p.locator('[data-orbit="aura"]');
+    await glow.tap();
+    assert.equal(await glow.getAttribute("aria-pressed"), "true");
+    await p.locator(".scrub input").evaluate((el) => {
+      el.value = "652";
+      el.dispatchEvent(new Event("input"));
+    });
+    await p.locator('[data-orbit="near"]').tap();
+    await p.waitForTimeout(450);
+    assert.equal(await p.locator(".scrub input").inputValue(), "652");
+    assert.ok(
+      await p
+        .locator("dialog.gallery")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await p.locator('[data-orbit="back"]').tap();
+    await p.waitForSelector(".cast-list");
+    await press("close");
     await launch("settings");
     await p.selectOption("#battleVoice", "stock-fr");
     await press("audition");

@@ -139,7 +139,7 @@ test(
     await p.keyboard.press("Enter");
     await p.waitForSelector("dialog.setup");
     await click("start");
-    await p.waitForSelector("canvas");
+    await p.waitForSelector("#stage canvas");
     await p.waitForSelector("#loading", { state: "detached" });
     await snap("start");
     const startRev = (await api()).rev;
@@ -301,7 +301,7 @@ test(
     // The centre file occasionally reveals a cannon that mates immediately.
     // An outside pawn isolates reveal/ownership from the end-of-game dialog.
     await start("pvp", "hidden");
-    await sleep(1820);
+    await p.waitForSelector('#stage[aria-busy="false"]');
     await snap("hidden");
     await p.mouse.click(290, 573);
     await p.mouse.click(294, 504);
@@ -312,7 +312,7 @@ test(
     assert.equal(revealed, g.board[45]);
     assert.ok(g.history[0].revealed);
     await start("pvp", "flip");
-    await sleep(1820);
+    await p.waitForSelector('#stage[aria-busy="false"]');
     await p.mouse.click(290, 573);
     const flipped = await p.locator(".ink-cut").getAttribute("data-casting");
     await wait("seek:1");

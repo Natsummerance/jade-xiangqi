@@ -233,5 +233,14 @@
   "searchDepth": "深さ {n}",
   "trendHelp": "赤優勢は上、黒優勢は下。タップで移動。",
   "boardKeys": "盤面。矢印で移動、Enterで選択と着手。",
-  "findFinish": "詰める"
+  "findFinish": "詰める",
+  "gallery": "立体図鑑",
+  "orbit": "ドラッグで回転、ホイールで拡大。バーでポーズを確認。",
+  "detail": "拡大",
+  "pose_move": "移動",
+  "pose_execute": "技",
+  "lightFx": "光彩",
+  "linePreview": "読み筋を試す",
+  "basePosition": "元の局面",
+  "pose_death": "退場"
 }

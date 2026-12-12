@@ -14,6 +14,7 @@ use crate::game_rng;
 use rand::thread_rng as game_rng;
 
 mod river;
+mod tactics;
 type Move = (usize, usize);
 const BLACK: u8 = 32;
 const MASK: u8 = 64;
@@ -324,7 +325,12 @@ impl Position {
     }
 
     fn moves(&self, rules: &Rules) -> Vec<Move> {
-        let mut out = Vec::with_capacity(64);
+        self.generate(rules, false)
+    }
+    // Quiescence only needs the captures, plus proof of at least one
+    // legal move so a trapped general is never mistaken for a quiet leaf.
+    fn generate(&self, rules: &Rules, tactical: bool) -> Vec<Move> {
+        let mut out = Vec::with_capacity(if tactical { 10 } else { 64 });
         if self.kings.contains(&OFF) {
             return out;
         }
@@ -338,6 +344,9 @@ impl Position {
                 let Some(j) = square(a, b) else {
                     return;
                 };
+                if tactical && self.board[j] == 0 && !out.is_empty() {
+                    return;
+                }
                 if (self.board[j] != 0 && side(self.board[j]) == self.turn) || !rules.zone(p, a, b)
                 {
                     return;
@@ -700,6 +709,7 @@ impl Game {
         }
         let start = Instant::now();
         let limit = start + Duration::from_millis(ms.clamp(15, 1600));
+        let proof = self.forcing_line((ms / 6).clamp(1, 45), if ms < 40 { 3 } else { 5 });
         let visits = if self.config["variant"] == "standard" {
             river::search(pos, &self.rules, (ms as u32 * 2).clamp(32, 960))
         } else {
@@ -712,6 +722,8 @@ impl Game {
             limit,
             visits: 0,
             extension: 2,
+            killers: [[None; 2]; 24],
+            orthodox: self.config["variant"] == "standard" && self.config["rules"] == json!({}),
         };
         let mut rank: Vec<_> = moves
             .iter()
@@ -736,12 +748,36 @@ impl Game {
             }
         }
         rank.sort_by_key(|(m, v, _)| std::cmp::Reverse((*v, visits.get(m).map(|a| a.0))));
+        if let Some(pv) = proof.as_ref() {
+            if let Some(i) = rank.iter().position(|x| x.0 == pv[0]) {
+                rank.remove(i);
+                rank.insert(0, (pv[0], MATE - pv.len() as i32, pv.get(1).copied()));
+            }
+        }
         let lines: Vec<_> = rank
             .into_iter()
             .take(count.clamp(1, 12))
             .map(|(m, score, reply)| {
                 let (n, q) = visits.get(&m).copied().unwrap_or_default();
-                json!({"mv":m,"score":score,"reply":reply,"visits":n,"value":q})
+                let verified = proof.as_ref().filter(|line| line[0] == m);
+                let child = self.pos.after(m, 0);
+                let mut pv = vec![m];
+                if let Some(line) = verified {
+                    pv.clone_from(line)
+                } else if let Some(counter) = reply {
+                    pv.push(counter);
+                    let next = child.after(counter, 0);
+                    if depth >= 3 {
+                        if let Some(entry) = search.table.get(&next) {
+                            if next.moves(&self.rules).contains(&entry.best) {
+                                pv.push(entry.best)
+                            }
+                        }
+                    }
+                }
+                json!({"mv":m,"score":score,"reply":reply,"visits":n,"value":q,
+                    "pv":pv,"check":child.threatened(child.turn,&self.rules),
+                    "forcedWinPlies":verified.map(|v|v.len())})
             })
             .collect();
         json!({"method":"river+negamax","lines":lines,"depth":depth,"nodes":search.visits,"ms":start.elapsed().as_millis()})
@@ -751,6 +787,16 @@ impl Game {
         if self.outcome(&moves).is_some() {
             return None;
         }
+        if level >= 3 {
+            let (ms, plies) = match level {
+                3 => (9, 3),
+                4 => (35, 5),
+                _ => (80, 7),
+            };
+            if let Some(line) = self.forcing_line(ms, plies) {
+                return line.first().copied();
+            }
+        }
         // A covered capture discards an unknown piece. Only public reveals
         // may be subtracted from the prior when sampling possible worlds.
         let mut bag = initial_bag();
@@ -759,7 +805,14 @@ impl Game {
                 bag.swap_remove(i);
             }
         }
-        choose(self.pos, &self.rules, moves, level.clamp(1, 5), bag)
+        choose(
+            self.pos,
+            &self.rules,
+            moves,
+            level.clamp(1, 5),
+            bag,
+            self.config["variant"] == "standard" && self.config["rules"] == json!({}),
+        )
     }
 }
 fn initial_bag() -> Vec<u8> {
@@ -807,6 +860,7 @@ fn evaluate(pos: &Position, rules: &Rules) -> i32 {
     let mut guards = [0; 2];
     let mut rooks = [0; 2];
     let mut cannons = [0; 2];
+    let mut horses = [0; 2];
     let mut count = 0;
     for (i, &p) in pos.board.iter().enumerate() {
         if p == 0 {
@@ -825,7 +879,17 @@ fn evaluate(pos: &Position, rules: &Rules) -> i32 {
                     75 + center * 8 + if advance == 9 { -38 } else { (advance - 5) * 7 }
                 }
                 Some('P') => advance * 4 + center,
-                Some('N') => center * 7 + space * 5 + if advance > 0 { 10 } else { -10 },
+                Some('N') => {
+                    horses[own] += 1;
+                    // A blocked horse loses both exits behind that leg.
+                    let legs = ADJ[..4]
+                        .iter()
+                        .filter(|&&(a, b)| {
+                            square(x + a, y + b).is_some_and(|sq| pos.board[sq] == 0)
+                        })
+                        .count() as i32;
+                    center * 6 + space * 4 + (legs - 2) * 9 + if advance > 0 { 10 } else { -10 }
+                }
                 Some('R') => {
                     rooks[own] += 1;
                     center * 3 + space * 3 + if advance > 0 { 12 } else { -10 }
@@ -848,7 +912,11 @@ fn evaluate(pos: &Position, rules: &Rules) -> i32 {
     }
     for j in 0..2 {
         let cover = if rooks[1 - j] > 0 { guards[j] * 8 } else { 0 };
-        let screens = if count < 14 { -cannons[j] * 32 } else { 0 };
+        let screens = if count < 14 {
+            horses[j] * 23 - cannons[j] * 32
+        } else {
+            0
+        };
         score += if j == 0 {
             cover + screens
         } else {
@@ -907,6 +975,8 @@ struct Search<'a> {
     limit: Instant,
     visits: usize,
     extension: i8,
+    killers: [[Option<Move>; 2]; 24],
+    orthodox: bool,
 }
 
 impl Search<'_> {
@@ -943,14 +1013,17 @@ impl Search<'_> {
                 }
             }
         }
-        let mut moves = pos.moves(self.rules);
+        let checked = depth <= 0 && pos.threatened(pos.turn, self.rules);
+        let mut moves = pos.generate(self.rules, depth <= 0 && !checked);
         if moves.is_empty() {
             return Some(ply - MATE);
+        }
+        if self.orthodox && insufficient(pos, self.rules) {
+            return Some(0);
         }
         let mut score = -MATE;
         if depth <= 0 {
             let static_score = evaluate(pos, self.rules);
-            let checked = pos.threatened(pos.turn, self.rules);
             if depth <= -self.extension {
                 return Some(static_score - if checked { 45 } else { 0 });
             }
@@ -967,16 +1040,43 @@ impl Search<'_> {
             }
         }
         order(pos, self.rules, &mut moves, first);
+        let slot = (ply as usize).min(self.killers.len() - 1);
+        if depth > 0 {
+            let mut at = usize::from(first == Some(moves[0]));
+            while at < moves.len() && capture(pos, moves[at]) != 0 {
+                at += 1
+            }
+            for killer in self.killers[slot].into_iter().flatten() {
+                if let Some(offset) = moves[at..].iter().position(|&m| m == killer) {
+                    moves.swap(at, at + offset);
+                    at += 1;
+                }
+            }
+        }
         let mut best = moves[0];
-        for m in moves {
+        for (i, m) in moves.into_iter().enumerate() {
             let child = self.next(pos, m);
-            let val = -self.negamax(&child, depth - 1, ply + 1, -beta, -alpha)?;
+            // Principal variation search. Only reopen a full window when a
+            // later candidate beats the incumbent without proving a cutoff.
+            let val = if depth >= 2 && i > 0 && alpha + 1 < beta {
+                let probe = -self.negamax(&child, depth - 1, ply + 1, -alpha - 1, -alpha)?;
+                if probe > alpha && probe < beta {
+                    -self.negamax(&child, depth - 1, ply + 1, -beta, -alpha)?
+                } else {
+                    probe
+                }
+            } else {
+                -self.negamax(&child, depth - 1, ply + 1, -beta, -alpha)?
+            };
             if val > score {
                 score = val;
                 best = m;
             }
             alpha = alpha.max(score);
             if alpha >= beta {
+                if depth > 0 && capture(pos, m) == 0 && self.killers[slot][0] != Some(m) {
+                    self.killers[slot] = [Some(m), self.killers[slot][0]]
+                }
                 break;
             }
         }
@@ -1008,6 +1108,7 @@ fn choose(
     mut moves: Vec<Move>,
     level: u8,
     mut bag: Vec<u8>,
+    orthodox: bool,
 ) -> Option<Move> {
     if level == 1 {
         let mut rng = game_rng();
@@ -1039,6 +1140,8 @@ fn choose(
         limit,
         visits: 0,
         extension,
+        killers: [[None; 2]; 24],
+        orthodox,
     };
     order(&pos, rules, &mut moves, None);
     let mut best = moves[0];

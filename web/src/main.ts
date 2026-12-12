@@ -18,7 +18,6 @@ import { Table } from "./board";
 import {
   standard,
   notation,
-  rewind,
   glyph,
   type Game,
   type Board,
@@ -64,8 +63,9 @@ import {
   transcript,
 } from "./model";
 import "./salon.css";
+import { gallery } from "./gallery";
 import { Journey } from "./journey";
-import { Coach, canStudy, turnAt } from "./coach";
+import { Coach, canStudy } from "./coach";
 let journey: Journey;
 const coach = new Coach((draw = true) => {
   if (!review || journey?.active || !coach.active || table.busy) return;
@@ -392,15 +392,10 @@ function rail() {
 }
 function redraw() {
   if (journey?.active) return journey.draw();
-  if (review)
-    table.show(
-      rewind(review.board, review.history, frame),
-      -1,
-      [],
-      review.history[frame - 1],
-      coach.arrow(),
-    );
-  else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
+  if (review) {
+    const { board, last, arrow } = coach.position(review, frame);
+    table.show(board, -1, [], last, arrow);
+  } else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
 }
 async function api(action: string, params: object = {}) {
   if (g?.arena && action !== "start")
@@ -942,6 +937,9 @@ document.addEventListener("click", async (e) => {
     case "sample":
       if (review && studyAllowed()) view(review, +v);
       break;
+    case "forecast":
+      if (review && coach.active) coach.seek(+v);
+      break;
     case "candidate":
       coach.select(+v);
       break;
@@ -1003,7 +1001,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "branch": {
       if (!review) break;
-      const board = rewind(review.board, review.history, frame);
+      const { board, turn } = coach.position(review, frame);
       if (
         board.some((p) => p?.endsWith("?")) ||
         !board.includes("rK") ||
@@ -1012,7 +1010,6 @@ document.addEventListener("click", async (e) => {
         toast(t("invalid"));
         break;
       }
-      const turn = turnAt(review, frame);
       const custom = review.config?.variant === "custom";
       draft = {
         mode: "pve",
@@ -1103,6 +1100,10 @@ document.addEventListener("click", async (e) => {
         page = "editor";
         edit(draft);
       } else await action("start", { config: draft });
+      break;
+    case "gallery":
+      page = "gallery";
+      gallery(theatre);
       break;
     case "theatre":
       theatre();
@@ -1330,7 +1331,9 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (journey.pending) return;
-  if ((journey.active || !review) && table.keyboard(e)) return;
+  // With the board focused, arrows inspect the displayed variation. Outside
+  // the board they still step through the actual score sheet.
+  if (table.keyboard(e)) return;
   if (journey.active) {
     if (e.key === "Escape") journey.exit();
     if (e.key === "h" && !e.repeat)
@@ -1386,7 +1389,9 @@ async function boot() {
   header();
   await update(data);
   await table.prepareStage().catch((e) => console.warn("Stage warm-up", e));
-  const direct = /^#(?:play$|history(?:\/|$)|theatre$)/.test(location.hash);
+  const direct = /^#(?:play$|history(?:\/|$)|theatre$|gallery$)/.test(
+    location.hash,
+  );
   lobby(!direct, g);
   welcome(direct || /^#(?:journey$|trial\/)/.test(location.hash));
   const linkedStage = () => {
@@ -1400,7 +1405,10 @@ async function boot() {
       void classics(view).catch(() => toast(t("error")));
     } else if (location.hash === "#online") hall();
     else if (location.hash === "#theatre") theatre();
-    else {
+    else if (location.hash === "#gallery") {
+      page = "gallery";
+      gallery(theatre);
+    } else {
       const link = /^#history(?:\/([a-z]+)(?:\/(text|story))?)?$/.exec(
         location.hash,
       );
@@ -1429,6 +1437,7 @@ async function boot() {
         location.hash === "#classics" ||
         location.hash === "#online" ||
         location.hash === "#theatre" ||
+        location.hash === "#gallery" ||
         /^#history(?:\/|$)/.test(location.hash))
     )
       history.replaceState(null, "", location.pathname + location.search);

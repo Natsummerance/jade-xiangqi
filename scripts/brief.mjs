@@ -7,7 +7,7 @@ const piece = {
   C: "炮·隔一子吃",
   P: "兵卒·前行过河可横",
 };
-const xy = (i) => "abcdefghi"[i % 9] + (9 - Math.floor(i / 9));
+export const xy = (i) => "abcdefghi"[i % 9] + (9 - Math.floor(i / 9));
 const names = { K: "将", A: "士", B: "象", N: "马", R: "车", C: "炮", P: "卒" };
 const label = (p) =>
   p
@@ -35,13 +35,22 @@ export function brief(s, forecast, compact = false) {
     label(board[a]) +
     xy(a) +
     (a === b ? "翻开" : "→" + xy(b) + (board[b] ? "吃" + label(board[b]) : ""));
-  const lines = (forecast?.lines || []).map(({ mv, score, reply, visits }) => ({
-    id: legal.findIndex((v) => v[0] === mv[0] && v[1] === mv[1]) + 1,
-    move: text(mv),
-    score,
-    reply: reply ? xy(reply[0]) + xy(reply[1]) : undefined,
-    visits,
-  }));
+  const key = ([a, b]) => xy(a) + xy(b);
+  const ids = new Map(legal.map((m, i) => [key(m), i + 1]));
+  const lines = (forecast?.lines || []).map(
+    ({ mv, score, reply, visits, pv, check, forcedWinPlies }, i) => ({
+      id: ids.get(key(mv)),
+      ucci: key(mv),
+      move: compact ? undefined : text(mv),
+      score,
+      check: check || undefined,
+      take: mv[0] !== mv[1] && board[mv[1]] ? board[mv[1]] : undefined,
+      reply: reply ? key(reply) : undefined,
+      pv: pv && pv.length > 2 && (!compact || !i) ? pv.map(key) : undefined,
+      forcedWinPlies: forcedWinPlies || undefined,
+      visits: compact ? undefined : visits,
+    }),
+  );
   const result = {
     session,
     rev,
@@ -58,8 +67,18 @@ export function brief(s, forecast, compact = false) {
     best: lines,
     depth: forecast?.depth,
     analysisMs: forecast?.ms,
-    action:
-      "Use xiangqi_play with side, rev, id (1-based index for this revision). Higher score favors mover. Never play the other color.",
+    legalCount: legal.length,
+    action: canMove
+      ? "xiangqi_play side=" +
+        turn +
+        " session=" +
+        session +
+        " rev=" +
+        rev +
+        " id=" +
+        (lines[0]?.id ?? "choose") +
+        " (higher score better)"
+      : "Do not move",
   };
   if (compact) return result;
   const groups = new Map();

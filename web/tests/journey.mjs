@@ -224,6 +224,12 @@ test(
       await p.locator('[data-do="candidate:1"]').getAttribute("aria-pressed"),
       "true",
     );
+    const actual = await readBoard();
+    await click("forecast:1");
+    assert.notDeepEqual((await readBoard()).pieces, actual.pieces);
+    assert.equal(await p.locator("#ply").inputValue(), "0");
+    await click("forecast:0");
+    assert.deepEqual((await readBoard()).pieces, actual.pieces);
     await click("scan");
     await p.waitForSelector('[data-do="sample:2"]:enabled');
     await click("sample:2");

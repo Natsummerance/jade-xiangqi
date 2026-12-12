@@ -233,5 +233,14 @@
   "searchDepth": "搜索 {n} 层",
   "trendHelp": "红优向上，黑优向下。点柱跳转。",
   "boardKeys": "棋盘，方向键移动，回车选择并落子",
-  "findFinish": "此阵求杀"
+  "findFinish": "此阵求杀",
+  "gallery": "百工造像 · 三维鉴赏",
+  "orbit": "拖动旋转，滚轮缩放。拖动进度条可定格动作。",
+  "detail": "近看",
+  "pose_move": "行阵",
+  "pose_execute": "出招",
+  "lightFx": "流光",
+  "linePreview": "试走变化",
+  "basePosition": "原局",
+  "pose_death": "退场"
 }

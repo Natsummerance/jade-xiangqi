@@ -1,49 +1,138 @@
 import * as T from "three";
 
-// A small object-space weave, enamel glints and a coloured grazing reflection.
-// Sampling in bind coordinates keeps the fabric attached to animated joints.
+// An original interlocked lozenge jacquard. Generate once in linear space,
+// with mipmaps so its hammered grain doesn't sparkle during a fast pan.
+let brocade: T.DataTexture | undefined;
+function weave() {
+  if (brocade) return brocade;
+  const n = 512,
+    data = new Uint8Array(n * n * 4);
+  const { abs, sin, cos, PI, hypot } = Math;
+  let seed = 23;
+  const ridge = (d: number, w: number) => Math.max(0, 1 - abs(d) / w);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const i = (x + y * n) * 4;
+      const a = (x / n) * 4,
+        b = (y / n) * 4;
+      const u = abs(a - Math.round(a)),
+        v = abs(b - Math.round(b));
+      const r = hypot(u, v),
+        theta = Math.atan2(v, u);
+      const jade = ridge(u + v - 0.48, 0.024) + ridge(u + v - 0.412, 0.014);
+      const petal =
+        ridge(r - 0.19 - 0.086 * cos(theta * 4), 0.026) +
+        ridge(r - 0.067, 0.028);
+      const wire = Math.min(1, jade + 0.9 * petal);
+      const weft =
+        sin(((PI * 92 * a) / n) * 128) * cos(((PI * 92 * b) / n) * 128);
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      data[i] = wire * 255;
+      data[i + 1] = 128 + weft * 85;
+      data[i + 2] = seed >>> 24;
+      data[i + 3] = 255;
+    }
+  const map = (brocade = new T.DataTexture(data, n, n));
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
 export function dressMaterial(m: T.Material, sun: boolean) {
   if (!(m instanceof T.MeshStandardMaterial)) return;
   const alloy = m.metalness > 0.3,
-    portrait = !!m.userData.portrait;
-  m.customProgramCacheKey = () => ["silk-v2", sun, alloy, portrait].join("-");
+    portrait = m.userData.portrait || "",
+    skin = portrait === "skin",
+    hair = portrait === "locks" || portrait === "brows",
+    eye = portrait === "iris" || portrait === "cornea",
+    fabric = !portrait && !alloy;
+  m.customProgramCacheKey = () => ["relief5", sun, alloy, portrait].join("-");
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.jadeTextile = { value: weave() };
     shader.vertexShader =
-      "varying vec3 weaveAt;\n" +
+      "varying vec3 weaveAt; varying vec3 axis;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n weaveAt=position;",
+        "#include <begin_vertex>\n weaveAt=position;axis=normal;",
       );
     shader.fragmentShader =
-      "varying vec3 weaveAt;\n" +
+      "uniform sampler2D jadeTextile;varying vec3 weaveAt;varying vec3 axis;\n" +
       shader.fragmentShader
         .replace(
           "#include <color_fragment>",
           `
-   #include <color_fragment>
-   vec3 uvw=weaveAt*vec3(1.,1.2,.85);
-   float grain=fract(sin(dot(floor(uvw*730.),vec3(.173,.715,.487)))*3748.182);
-   float thread=sin(dot(uvw,vec3(309.,427.,165.)))*sin(dot(uvw,vec3(-241.,419.,301.)));
-   float w=1.-smoothstep(.0008,.006,length(fwidth(uvw)));
-   diffuseColor.rgb*=1.+${portrait ? "0." : "1."}*w*((grain-.5)*.07+thread*${alloy ? ".023" : ".066"});
-  `,
+     #include <color_fragment>
+     vec3 uvw=weaveAt*${alloy ? "3.5" : portrait ? "7.5" : "2.25"};
+     vec3 wt=pow(abs(axis),vec3(5.));
+     wt/=max(dot(wt,vec3(1.)),.0001);
+     vec3 dye=texture2D(jadeTextile,uvw.xy).rgb*wt.z+texture2D(jadeTextile,uvw.zy).rgb*wt.x+texture2D(jadeTextile,uvw.xz).rgb*wt.y;
+     float grain=dye.b-.5;
+     float thread=dye.g-.5;
+     float emboss=dye.r;
+     ${
+       fabric
+         ? `
+      float rich=smoothstep(.06,.34,max(diffuseColor.r,diffuseColor.b)-min(diffuseColor.g,diffuseColor.r));
+      diffuseColor.rgb*=1.+.31*thread+.105*grain;
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.89+vec3(.32,.181,.073),emboss*(.08+rich*.32));`
+         : alloy
+           ? `
+      diffuseColor.rgb*=1.+.115*grain-.22*emboss;`
+           : skin
+             ? `
+      diffuseColor.rgb*=1.+.034*grain;
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,.82,.79),smoothstep(.008,.123,abs(weaveAt.x))*.32);`
+             : hair
+               ? `
+      diffuseColor.rgb*=1.+.17*thread+.085*grain;`
+               : ""
+     }
+   `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+     #include <normal_fragment_maps>
+     // Surface gradient in the deformed tangent plane, without a UV seam.
+     vec3 jx=dFdx(-vViewPosition),jy=dFdy(-vViewPosition);
+     vec3 j1=cross(jy,normal),j2=cross(normal,jx);
+     float det=dot(jx,j1);
+     float relief=${alloy ? "-.00115*emboss+.00025*grain" : fabric ? ".0009*emboss+.00051*thread+.00015*grain" : hair ? ".00024*thread" : skin ? ".000038*grain" : "0."};
+     vec3 grad=sign(det)*(dFdx(relief)*j1+dFdy(relief)*j2);
+     normal=normalize(normal-grad/max(abs(det),.00000001));`,
         )
         .replace(
           "#include <opaque_fragment>",
           `
-    vec3 eye=normalize(vViewPosition);
-    float silhouette=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),3.);
-    vec3 rimTint=${sun ? "vec3(1.,.39,.115)" : "vec3(.13,.73,1.)"};
-    float rimLight=smoothstep(-.34,.91,dot(normal,normalize(vec3(-.94,.4,-.1))));
-    outgoingLight+=rimTint*silhouette*(.027+.39*rimLight);
-    ${
-      alloy
-        ? `float shimmer=pow(max(0.,dot(reflect(-eye,normal),normalize(vec3(.42,.77,.36)))),14.);
-    outgoingLight+=shimmer*(.18+diffuseColor.rgb*.49);`
-        : ""
-    }
-    #include <opaque_fragment>
-  `,
+     vec3 eyeVec=normalize(vViewPosition);
+     float silhouette=pow(clamp(1.-abs(dot(normal,eyeVec)),0.,1.),3.);
+     vec3 rimTint=${sun ? "vec3(1.,.49,.19)" : "vec3(.21,.83,1.)"};
+     float rimLight=smoothstep(-.34,.91,dot(normal,normalize(vec3(-.94,.4,-.1))));
+     outgoingLight+=rimTint*silhouette*(.023+.52*rimLight);
+     vec3 reflected=reflect(-eyeVec,normal);
+     ${
+       alloy
+         ? `
+       float lightStrip=smoothstep(.68,.99,reflected.y)*.69+.54*pow(max(0.,1.-abs(reflected.y+.22)),16.);
+       float glint=pow(max(0.,dot(reflected,normalize(vec3(.4,.8,.41)))),46.);
+       outgoingLight+=(lightStrip+glint*.76)*(.1+diffuseColor.rgb*.58)*(1.-emboss*.41);`
+         : skin
+           ? `
+       float wrap=pow(1.-clamp(dot(normal,eyeVec),0.,1.),2.);
+       outgoingLight+=diffuseColor.rgb*vec3(.32,.134,.12)*(.28+wrap);
+       outgoingLight+=vec3(.25,.078,.04)*wrap*.21;`
+           : hair
+             ? `
+       outgoingLight+=rimTint*diffuseColor.rgb*.26*pow(max(0.,1.-abs(reflected.y-.27)),9.)*(1.+thread);`
+             : eye
+               ? `
+       outgoingLight+=vec3(.73,.87,1.)*pow(max(0.,dot(reflected,normalize(vec3(-.65,.53,.65)))),42.)*.71;`
+               : ""
+     }
+     #include <opaque_fragment>
+   `,
         );
   };
 }

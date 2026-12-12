@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Rust process owns the board, the hidden deal and all computer decisions.
-import { brief } from "./brief.mjs";
+import { brief, xy } from "./brief.mjs";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -79,6 +79,11 @@ function tool(name, description, inputSchema, readOnly = true) {
     },
   };
 }
+const analysisOptions = {
+  ms: integer(15, 1600, "Search budget, default 70 ms compact or 140 ms full"),
+  count: integer(1, 12, "Ranked candidates (default 4 compact or 5 full)"),
+  compact: { type: "boolean" },
+};
 const tools = [
   tool(
     "turn",
@@ -86,15 +91,47 @@ const tools = [
     object({
       waitFor: side,
       timeoutMs: integer(0, 30000, "Wait up to 20 seconds by default"),
-      ms: integer(15, 1600, "Search budget, default 140 ms"),
-      count: integer(1, 12, "Number of candidates"),
-      compact: { type: "boolean" },
+      session: integer(1, Number.MAX_SAFE_INTEGER, "Optional match guard"),
+      ...analysisOptions,
     }),
   ),
   tool(
     "play",
-    "Play exactly one numbered legal move from xiangqi_turn with matching side and rev. Returns a short receipt.",
-    write({ side, id: integer(1, 8100, "Move number from turn") }),
+    "Commit ONE move for your side and rev. Supply exactly one of id or ucci (e.g. h2e2). Optional waitNextMs returns next turn in the same call. Never retry a committed move.",
+    object(
+      {
+        rev,
+        side,
+        id: integer(1, 8100, "Numbered move for this revision"),
+        ucci: {
+          type: "string",
+          pattern: "^[a-i][0-9][a-i][0-9]$",
+          description: "Four coordinates, a0 is Red's left corner",
+        },
+        session: integer(1, Number.MAX_SAFE_INTEGER, "Match guard"),
+        waitNextMs: integer(
+          0,
+          24000,
+          "After moving wait for opponent and return next, default off",
+        ),
+        ...analysisOptions,
+      },
+      ["rev", "side"],
+    ),
+    false,
+  ),
+  tool(
+    "quick",
+    "Only when explicitly delegating the move to the engine. Choose and play ONE top-ranked legal move for the specified player. Requires current session, side and rev. Never starts a game.",
+    object(
+      {
+        session: integer(1, Number.MAX_SAFE_INTEGER, "Match from turn"),
+        side,
+        rev,
+        ms: analysisOptions.ms,
+      },
+      ["session", "side", "rev"],
+    ),
     false,
   ),
   tool(
@@ -174,7 +211,7 @@ function validate(value, schema, path = "arguments") {
     schema.pattern &&
     !new RegExp(schema.pattern).test(value)
   )
-    throw new Error(`${path}: invalid piece code`);
+    throw new Error(`${path}: invalid format`);
   if (type === "array") {
     if (value.length < schema.minItems || value.length > schema.maxItems)
       throw new Error(`${path}: expected 90 squares`);
@@ -229,6 +266,7 @@ function snapshot(state, full = false) {
     paused,
     cpu,
     winner,
+    drawReason,
     history,
   } = state;
   return {
@@ -247,11 +285,59 @@ function snapshot(state, full = false) {
     paused,
     cpu,
     winner,
+    drawReason,
     canMove: !cpu && !paused && !winner,
     ply: history.length,
     history: full ? history : history.slice(-16),
   };
 }
+// A single bridge may serve multiple clients. Cache only analysis of the
+// public position, never a write or a pending request tied to another client.
+let cached;
+async function rank(s, args, signal) {
+  const ms = args.ms ?? (args.compact ? 70 : 140),
+    count = args.count ?? (args.compact ? 4 : 5);
+  const key = JSON.stringify([
+    s.session,
+    s.rev,
+    s.turn,
+    s.board,
+    s.variant,
+    s.rules,
+    s.history.length,
+    ms,
+    count,
+  ]);
+  if (cached?.key === key && performance.now() - cached.at < 4000)
+    return cached.value;
+  const f = await api({ action: "forecast", ms, count }, signal);
+  if (f.rev !== s.rev) throw Error("stale");
+  cached = { key, value: f.forecast, at: performance.now() };
+  return f.forecast;
+}
+async function turn(s, args, signal) {
+  const until = performance.now() + (args.timeoutMs ?? 20000),
+    session = args.session ?? s.session;
+  while (
+    args.waitFor &&
+    (s.turn !== args.waitFor || s.cpu) &&
+    !s.winner &&
+    !s.paused &&
+    s.session === session
+  ) {
+    const left = until - performance.now();
+    if (left <= 0) return { same: true, rev: s.rev, turn: s.turn, session };
+    await delay(Math.min(95, left), undefined, { signal });
+    const v = await api({ action: "state", since: s.rev }, signal);
+    if (!v.same) s = v;
+  }
+  if (s.session !== session)
+    return { changedSession: true, session: s.session, rev: s.rev };
+  const forecast =
+    !s.cpu && !s.paused && !s.winner ? await rank(s, args, signal) : undefined;
+  return brief(s, forecast, args.compact);
+}
+
 async function call(name, args, signal) {
   const spec = tools.find((t) => t.name === name);
   if (!spec) throw new RpcError(-32602, "Unknown tool");
@@ -259,55 +345,63 @@ async function call(name, args, signal) {
   const action = name.slice("xiangqi_".length);
   const { rev, ...rest } = args;
   switch (action) {
-    case "turn": {
-      let s = await api({ action: "state" }, signal);
-      const until = Date.now() + (args.timeoutMs ?? 20000),
-        session = s.session;
-      while (
-        args.waitFor &&
-        (s.turn !== args.waitFor || s.cpu) &&
-        !s.winner &&
-        !s.paused &&
-        s.session === session
-      ) {
-        if (Date.now() >= until)
-          return { same: true, rev: s.rev, turn: s.turn, session };
-        await delay(Math.min(120, until - Date.now()), undefined, { signal });
-        const v = await api({ action: "state", since: s.rev }, signal);
-        if (!v.same) s = v;
-      }
-      if (s.session !== session)
-        return { changedSession: true, session: s.session, rev: s.rev };
-      let forecast;
-      if (!s.cpu && !s.paused && !s.winner) {
-        const f = await api(
-          { action: "forecast", ms: args.ms ?? 140, count: args.count ?? 5 },
-          signal,
-        );
-        if (f.rev !== s.rev) throw new Error("stale");
-        forecast = f.forecast;
-      }
-      return brief(s, forecast, args.compact);
-    }
+    case "turn":
+      return turn(await api({ action: "state" }, signal), args, signal);
+    case "quick":
     case "play": {
       const s = await api({ action: "state" }, signal);
-      if (rev !== s.rev) throw new Error("stale");
+      if (rev !== s.rev) throw Error("stale");
+      if (args.session !== undefined && s.session !== args.session)
+        throw Error("changed session");
       if (args.side !== s.turn || s.cpu || s.winner || s.paused)
-        throw new Error("wrong side or inactive");
-      const move = s.legal[args.id - 1];
-      if (!move) throw new Error("invalid move id");
+        throw Error("wrong side or inactive");
+      let move;
+      if (action === "quick") {
+        const ranked = await rank(s, { ms: args.ms ?? 70, count: 1 }, signal);
+        const top = ranked.lines[0]?.mv;
+        move = s.legal.find(([a, b]) => a === top?.[0] && b === top[1]);
+      } else {
+        if ((args.id === undefined) === (args.ucci === undefined))
+          throw Error("supply exactly one of id or ucci");
+        move = args.ucci
+          ? s.legal.find(([a, b]) => xy(a) + xy(b) === args.ucci)
+          : s.legal[args.id - 1];
+      }
+      if (!move) throw Error("invalid move id or coordinates");
       const n = await api(
         { action: "move", rev, from: move[0], to: move[1] },
         signal,
       );
-      return {
+      const receipt = {
+        committed: true,
         rev: n.rev,
         session: n.session,
         turn: n.turn,
         winner: n.winner,
+        drawReason: n.drawReason,
         check: n.check,
         last: n.history.at(-1),
+        ucci: xy(move[0]) + xy(move[1]),
       };
+      if (args.waitNextMs && !n.winner) {
+        try {
+          receipt.next = await turn(
+            n,
+            {
+              ...args,
+              compact: args.compact ?? true,
+              session: n.session,
+              timeoutMs: args.waitNextMs,
+              waitFor: args.side,
+            },
+            signal,
+          );
+        } catch {
+          // The move already committed. The caller must never replay it on a follow-up error.
+          receipt.next = { refresh: true };
+        }
+      }
+      return receipt;
     }
     case "state":
       return snapshot(await api({ action }, signal), args.fullHistory);
@@ -365,9 +459,9 @@ async function dispatch(method, params, signal) {
     return {
       protocolVersion: version,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "jade-xiangqi", version: "0.2.0" },
+      serverInfo: { name: "jade-xiangqi", version: "0.3.0" },
       instructions:
-        "Use xiangqi_turn for numbered legal moves and predictions, then xiangqi_play with side, rev and id. For raw data use xiangqi_state. Coordinates are 0..89, row-major with Black at top. K general, A guard, B elephant, N horse, R chariot, C cannon, P pawn. A trailing ? is a hidden piece showing its slot only. Use legal moves and the returned rev. Wait for CPU turns.",
+        "Use xiangqi_turn for numbered legal moves and predictions, then xiangqi_play with side, session, rev and id. Set waitNextMs=15000 to get the next turn inline. Use xiangqi_quick only for explicit engine delegation. For raw data use xiangqi_state. Coordinates are 0..89, row-major with Black at top. K general, A guard, B elephant, N horse, R chariot, C cannon, P pawn. A trailing ? is a hidden piece showing its slot only. Use legal moves and the returned rev. Wait for CPU turns.",
     };
   }
   if (!version) throw new RpcError(-32002, "Initialize the MCP session first");

@@ -166,7 +166,7 @@ export class Relief {
       metalness: 0,
       side: T.DoubleSide,
     });
-    m.userData.portrait = true;
+    m.userData.portrait = name;
     const mesh = new T.Mesh(geo, m);
     mesh.name = name;
     mesh.castShadow = true;

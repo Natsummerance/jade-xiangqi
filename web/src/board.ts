@@ -473,6 +473,7 @@ export class Table {
   }
   run(ms: number, fn: (t: number) => void) {
     this.busy = true;
+    this.el.setAttribute("aria-busy", "true");
     this.finish = false;
     return new Promise<void>((resolve, reject) => {
       let previous: number | undefined,
@@ -504,12 +505,14 @@ export class Table {
           this.draw();
         } catch (err) {
           this.busy = false;
+          this.el.setAttribute("aria-busy", "false");
           reject(err);
           return;
         }
         if (t < 1) requestAnimationFrame(tick);
         else {
           this.busy = false;
+          this.el.setAttribute("aria-busy", "false");
           resolve();
         }
       };

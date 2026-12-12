@@ -745,3 +745,39 @@ body.in-lobby.cinema main {
     transition: none !important;
   }
 }
+#lobby .autumn {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lobby .wordmark i {
+    animation: vermilion 6s ease-in-out infinite;
+  }
+  #lobby .major:before {
+    background-size: 160% 100%;
+    animation: gloss 8s ease-in-out infinite;
+  }
+  @keyframes vermilion {
+    0%,
+    100% {
+      box-shadow: 0 0 0 1px #8c2d20;
+    }
+    49% {
+      box-shadow:
+        0 0 0 1px #842613,
+        0 0 16px 2px #ff83285c;
+    }
+  }
+  @keyframes gloss {
+    0%,
+    100% {
+      background-position: 0% center;
+    }
+    50% {
+      background-position: 100% center;
+    }
+  }
+}

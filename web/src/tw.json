@@ -233,5 +233,14 @@
   "searchDepth": "搜尋 {n} 層",
   "trendHelp": "紅優向上，黑優向下。點柱跳轉。",
   "boardKeys": "棋盤，方向鍵移動，回車選擇並落子",
-  "findFinish": "此陣求殺"
+  "findFinish": "此陣求殺",
+  "gallery": "百工造像 · 三維鑑賞",
+  "orbit": "拖動旋轉，滾輪縮放。拖動進度條可定格動作。",
+  "detail": "近看",
+  "pose_move": "行陣",
+  "pose_execute": "出招",
+  "lightFx": "流光",
+  "linePreview": "試走變化",
+  "basePosition": "原局",
+  "pose_death": "退場"
 }

@@ -233,5 +233,14 @@
   "searchDepth": "Profundidad {n}",
   "trendHelp": "Rojo arriba, negro abajo. Toca para ir.",
   "boardKeys": "Tablero. Flechas e Intro para mover.",
-  "findFinish": "Resolver"
+  "findFinish": "Resolver",
+  "gallery": "Galería 3D",
+  "orbit": "Arrastra para girar y usa la rueda para ampliar. Desliza para congelar la pose.",
+  "detail": "Detalle",
+  "pose_move": "Mover",
+  "pose_execute": "Atacar",
+  "lightFx": "Brillo",
+  "linePreview": "Explorar línea",
+  "basePosition": "Original",
+  "pose_death": "Caída"
 }

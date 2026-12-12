@@ -233,5 +233,14 @@
   "searchDepth": "Profondeur {n}",
   "trendHelp": "Rouge en haut, noir en bas. Touchez pour voir.",
   "boardKeys": "Plateau. Flèches pour naviguer, Entrée pour jouer.",
-  "findFinish": "Résoudre"
+  "findFinish": "Résoudre",
+  "gallery": "Galerie 3D",
+  "orbit": "Glissez pour tourner, molette pour zoomer. Déplacez le curseur pour examiner la pose.",
+  "detail": "Gros plan",
+  "pose_move": "Avancer",
+  "pose_execute": "Attaquer",
+  "lightFx": "Éclat",
+  "linePreview": "Variante",
+  "basePosition": "Position initiale",
+  "pose_death": "Chute"
 }

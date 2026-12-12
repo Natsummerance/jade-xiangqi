@@ -233,5 +233,14 @@
   "searchDepth": "Tiefe {n}",
   "trendHelp": "Rot oben, Schwarz unten. Antippen zum Springen.",
   "boardKeys": "Brett. Pfeiltasten und Eingabetaste zum Ziehen.",
-  "findFinish": "Lösen"
+  "findFinish": "Lösen",
+  "gallery": "3D-Galerie",
+  "orbit": "Ziehen zum Drehen, scrollen zum Zoomen. Mit dem Regler die Pose anhalten.",
+  "detail": "Nahansicht",
+  "pose_move": "Zug",
+  "pose_execute": "Angriff",
+  "lightFx": "Glanz",
+  "linePreview": "Variante",
+  "basePosition": "Ausgangslage",
+  "pose_death": "Fall"
 }

@@ -233,5 +233,14 @@
   "searchDepth": "Profondità {n}",
   "trendHelp": "Rosso sopra, nero sotto. Tocca per andare.",
   "boardKeys": "Scacchiera. Frecce e Invio per muovere.",
-  "findFinish": "Risolvi"
+  "findFinish": "Risolvi",
+  "gallery": "Galleria 3D",
+  "orbit": "Trascina per ruotare, scorri per ingrandire. Usa il cursore per fermare la posa.",
+  "detail": "Dettaglio",
+  "pose_move": "Mossa",
+  "pose_execute": "Attacco",
+  "lightFx": "Luce",
+  "linePreview": "Variante",
+  "basePosition": "Inizio",
+  "pose_death": "Caduta"
 }

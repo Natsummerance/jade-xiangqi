@@ -786,3 +786,25 @@ button.dojo-shortcut:hover:not(:disabled) {
     }
   }
 }
+.pv-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 3px 0 9px;
+}
+.pv-path small {
+  font-weight: 700;
+  margin-inline-end: 3px;
+}
+.pv-path button {
+  border: 1px solid #b9985f;
+  border-radius: 4px;
+  font-size: 13px;
+  padding: 4px 6px;
+  min-height: 30px;
+}
+.pv-path button[aria-pressed="true"] {
+  background: var(--teal);
+  color: var(--paper);
+}

@@ -25,6 +25,7 @@ export function theatreCards() {
     }).join(""),
   ).join("");
   return (
+    button("gallery", "Rotate3D", t("gallery"), "gallery-entry") +
     '<p class="theatre-note">' +
     t("theatreHelp") +
     '</p><div class="cast-list">' +

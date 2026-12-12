@@ -1,3 +1,4 @@
+import { breeze } from "./breeze";
 import "./lobby.css";
 import { $, t, prefs, icon, dlg, sounds } from "./ui";
 import type { Game } from "./common";
@@ -141,6 +142,7 @@ export function lobby(on: boolean, g: Game) {
   document.body.classList.toggle("in-lobby", on);
   $("main").inert = $("header").inert = on;
   scene.inert = !on || !loaded;
+  breeze(scene, on);
   if (on) {
     paintLobby(g);
     if (loaded)

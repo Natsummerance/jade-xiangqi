@@ -233,5 +233,14 @@
   "searchDepth": "Depth {n}",
   "trendHelp": "Red above, Black below. Tap to jump.",
   "boardKeys": "Board. Arrows to navigate, Enter to select and move.",
-  "findFinish": "Solve it"
+  "findFinish": "Solve it",
+  "gallery": "3D character gallery",
+  "orbit": "Drag to rotate, scroll to zoom. Scrub to freeze a pose.",
+  "detail": "Close-up",
+  "pose_move": "Move",
+  "pose_execute": "Strike",
+  "lightFx": "Glow",
+  "linePreview": "Explore line",
+  "basePosition": "Original",
+  "pose_death": "Fall"
 }

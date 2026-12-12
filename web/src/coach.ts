@@ -1,10 +1,16 @@
 import { BoardWorker } from "./board-worker";
-import { notation, rewind, type Board } from "./common";
+import { notation, rewind, type Board, type Step } from "./common";
 import type { RecordFile } from "./salon";
 import { t, button as b } from "./ui";
 import type { Pair } from "./training";
 
-type Line = { mv: Pair; score: number; reply?: Pair };
+type Line = {
+  mv: Pair;
+  score: number;
+  reply?: Pair;
+  pv?: Pair[];
+  forcedWinPlies?: number;
+};
 type Result = { depth: number; lines: Line[] };
 
 export function turnAt(r: RecordFile, n: number) {
@@ -37,6 +43,7 @@ export class Coach {
   private version = 0;
   private frame = 0;
   private pick = 0;
+  private preview = 0;
   private sample: number[] = [];
   private failed = false;
   active = false;
@@ -45,17 +52,47 @@ export class Coach {
     this.version++;
     this.worker.dispose();
     this.active = false;
+    this.preview = 0;
   }
   select(i: number) {
     if (this.cache.get(this.frame)?.lines[i]) {
       this.pick = i;
+      this.preview = 0;
       this.refresh();
     }
   }
-  arrow() {
+  private line() {
     return this.active
-      ? this.cache.get(this.frame)?.lines[this.pick]?.mv
-      : null;
+      ? this.cache.get(this.frame)?.lines[this.pick]
+      : undefined;
+  }
+  seek(n: number) {
+    if (Number.isInteger(n) && n >= 0 && n <= (this.line()?.pv?.length ?? 0)) {
+      this.preview = n;
+      this.refresh();
+    }
+  }
+  // Work entirely on the disposable board returned by rewind. The score sheet
+  // and the live session must stay at their real ply even at the end of a line.
+  position(record: RecordFile, frame: number) {
+    const board = rewind(record.board, record.history, frame);
+    const line = this.line(),
+      path = line?.pv ?? [];
+    let last: Step | undefined = record.history[frame - 1];
+    const n = Math.min(this.preview, path.length);
+    for (let j = 0; j < n; j++) {
+      const [from, to] = path[j];
+      last = { from, to, piece: board[from]!, captured: board[to] };
+      board[to] = board[from];
+      board[from] = null;
+    }
+    const turn = turnAt(record, frame);
+    return {
+      board,
+      last,
+      arrow: n ? (path[n] ?? null) : (line?.mv ?? null),
+      turn: n % 2 ? (turn === "r" ? "b" : "r") : turn,
+    };
   }
   private async analyse(
     r: RecordFile,
@@ -91,6 +128,7 @@ export class Coach {
     }
     this.frame = n;
     this.pick = 0;
+    this.preview = 0;
     this.failed = false;
     this.active = true;
     const version = this.version;
@@ -142,8 +180,33 @@ export class Coach {
           "</b><span>" +
           (x.reply ? "→ " + describe(copy, x.reply) : "") +
           "</span><strong>" +
-          scoreLabel(x.score) +
+          (x.forcedWinPlies
+            ? t("killIn").replace(
+                "{n}",
+                String(Math.ceil(x.forcedWinPlies / 2)),
+              )
+            : scoreLabel(x.score)) +
           "</strong></button>"
+        );
+      })
+      .join("");
+    const pv = this.line()?.pv ?? [];
+    const scratch = board.slice();
+    const variations = pv
+      .map(([from, to], i) => {
+        const name = describe(scratch, [from, to]);
+        scratch[to] = scratch[from];
+        scratch[from] = null;
+        return (
+          '<button data-do="forecast:' +
+          (i + 1) +
+          '" aria-pressed="' +
+          (this.preview === i + 1) +
+          '">' +
+          (i + 1) +
+          " " +
+          name +
+          "</button>"
         );
       })
       .join("");
@@ -189,6 +252,17 @@ export class Coach {
           ? "…"
           : t(this.failed ? "loadFailed" : "finale"))) +
       "</div>" +
+      (variations
+        ? '<div class="pv-path"><small>' +
+          t("linePreview") +
+          '</small><button data-do="forecast:0" aria-pressed="' +
+          (this.preview === 0) +
+          '">' +
+          t("basePosition") +
+          "</button>" +
+          variations +
+          "</div>"
+        : "") +
       (bars
         ? '<div class="swing" dir="ltr">' +
           bars +
