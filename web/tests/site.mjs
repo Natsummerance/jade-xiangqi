@@ -22,6 +22,13 @@ test(
       build: { outDir, emptyOutDir: true },
     });
     const files = await readdir(outDir, { recursive: true });
+    for (const tile of [
+      "court-v1.bin",
+      "court-v1.webp",
+      "cadet-v1.webp",
+      "sovereign-v1.webp",
+    ])
+      assert.ok(files.includes("art/" + tile), tile);
     assert.ok(files.includes("fonts/jade-brush.woff2"));
     assert.ok(files.some((f) => f.endsWith(".wasm")));
     assert.ok(files.includes("audio/voice/rP.mp3"));

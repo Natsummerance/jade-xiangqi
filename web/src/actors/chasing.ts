@@ -294,6 +294,9 @@ export function fitSilk(root: T.Group) {
   const host = items[0].host;
   for (const d of sides)
     host.getObjectByName("stream" + d)!.updateWorldMatrix(true, true);
+  // At the ends of the reveal, the entire actor can have zero scale.
+  // Inverting that transform would write 0/0 into every silk panel.
+  if (Math.abs(host.matrixWorld.determinant()) < 1e-12) return;
   inverse.copy(host.matrixWorld).invert();
   for (const { panels, out } of items) {
     const p = out.attributes.position,

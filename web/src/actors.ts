@@ -1,3 +1,4 @@
+import { stature, cutMantle } from "./actors/stature";
 import { adorn, bindSilk, fitSilk, silk, gust, crest } from "./actors/chasing";
 import { opera } from "./actors/opera";
 import { dressMaterial } from "./actors/finish";
@@ -19,6 +20,9 @@ interface Rig {
   sun: boolean;
   kind: string;
   links: Map<string, Joint>;
+  face?: T.Mesh;
+  cloth: number[][];
+  hands: T.Mesh[];
 }
 const rigs = new WeakMap<T.Group, Rig>();
 const prototypes = new Map<string, T.Group>();
@@ -35,9 +39,16 @@ function sculpt(sun: boolean, kind: string) {
   adorn(s, upper, kind);
   silk(s, upper, kind);
   if ("KAP".includes(kind))
-    for (const d of sides)
-      crest(s, body.getObjectByName("arm" + d) as T.Group, d, kind);
-  return s.finish();
+    for (const d of sides) {
+      const arm = body.getObjectByName("arm" + d) as T.Group;
+      crest(s, s.joint(arm, "tuft" + d), d, kind);
+    }
+  const root = s.finish();
+  if (upper.getObjectByName("expression")) {
+    stature(body, kind, sun);
+    cutMantle(upper.getObjectByName("cape")!);
+  }
+  return root;
 }
 
 /** Every instance owns its GPU resources. Unuploaded templates are shared across turns. */
@@ -73,7 +84,20 @@ export function createActor(code: string): T.Group {
     }
   });
   bindSilk(root);
-  rigs.set(root, { kind, sun, links });
+  const cloth: number[][] = [];
+  for (const part of links.get("cape")?.object.children ?? [])
+    if (part instanceof T.Mesh && part.morphTargetInfluences)
+      cloth.push(part.morphTargetInfluences);
+  rigs.set(root, {
+    kind,
+    sun,
+    links,
+    cloth,
+    hands: sides
+      .map((d) => root.getObjectByName("fingers" + d) as T.Mesh)
+      .filter(Boolean),
+    face: root.getObjectByName("expression") as T.Mesh | undefined,
+  });
   poseActor(root, 0, "move");
   return root;
 }
@@ -108,7 +132,9 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
     prep = strike ? bell(t, 0.247, 0.177) : 0;
   const gather = walk ? beat * 0.23 : prep;
   const turn = dir * Math.sin(pi * t * 2);
-  const impact = fall ? bell(t, 0.177, 0.143) : 0;
+  const impact = fall
+    ? bell(t, 0.161, 0.146) * T.MathUtils.smoothstep(t, 0, 0.099)
+    : 0;
   const fade = fall ? T.MathUtils.smoothstep(t, 0.325, 1) : 0;
   const sweep = walk ? 0.28 * turn : dir * (prep - 0.86 * lunge);
   const snap = lunge - 0.58 * prep;
@@ -121,6 +147,18 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
   head.rotation.x -= 0.065 * beat + 0.134 * prep + 0.144 * impact;
   head.rotation.y -= 0.18 * sweep;
   if (k === "K" || k === "A" || k === "P") {
+    for (const hand of rig.hands) {
+      const hold = hand.userData.hold;
+      const curl =
+        hold + (0.914 - hold) * (0.29 * prep + 0.51 * lunge) + 0.038 * beat;
+      hand.morphTargetInfluences![0] = curl * (1 - 0.88 * stagger);
+    }
+    const air = 0.26 + 0.31 * beat + 0.29 * lunge + 0.27 * impact;
+    const wave = 2 * pi * t * (walk ? 1.22 : 1.64);
+    for (const curl of rig.cloth) {
+      curl[0] = air * Math.cos(wave);
+      curl[1] = air * Math.sin(wave);
+    }
     // Two distinct facial beats: gather the brows, then blink on recoil.
     const close = fall
       ? Math.max(impact, stagger)
@@ -130,26 +168,63 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
     for (const d of sides) {
       const eye = links.get("eye" + d)?.object,
         brow = links.get("brow" + d)?.object;
-      if (eye) eye.scale.y *= 1 - 0.953 * close;
+      if (eye) {
+        if (rig.face) {
+          const glance = walk
+            ? 0.047 * turn
+            : dir * (0.135 * bell(t, 0.314, 0.14) - 0.081 * lunge);
+          eye.rotation.y += glance - d * 0.039;
+          eye.rotation.x += 0.049 * prep + 0.096 * impact;
+          eye.position.z -= 0.0063 * T.MathUtils.smoothstep(close, 0.54, 0.915);
+        } else eye.scale.y *= 1 - 0.953 * close;
+      }
       const iris = at("iris" + d);
-      iris.position.x += 0.0034 * dir * (lunge - prep) + 0.0016 * turn;
+      if (!rig.face)
+        iris.position.x += 0.0034 * dir * (lunge - prep) + 0.0016 * turn;
       iris.position.y -= 0.0017 * (impact + gather);
       iris.scale.x *= 1 - 0.044 * gather;
       const fringe = at("wisp" + d);
-      fringe.rotation.x += 0.128 * beat + 0.25 * lunge - 0.095 * stride;
-      fringe.rotation.z += d * (0.082 * beat + 0.22 * gather) + 0.064 * sweep;
+      fringe.rotation.x +=
+        0.048 * beat +
+        0.128 * bell(t, 0.615, 0.097) * (strike ? 1 : 0) -
+        0.039 * stride;
+      fringe.rotation.z += d * (0.051 * beat + 0.139 * gather) + 0.055 * sweep;
       const ear = at("earring" + d);
       ear.rotation.x += 0.3 * stride + 0.42 * prep - 0.48 * lunge;
       ear.rotation.z += 0.26 * sweep + d * 0.12 * beat;
-      if (brow) {
+      if (brow && rig.face) {
+        brow.position.y -= 0.0026 * prep + 0.0014 * lunge;
+        brow.rotation.z += d * (0.084 * prep + 0.023 * lunge - 0.055 * impact);
+      } else if (brow) {
         brow.rotation.z +=
           d * (0.147 * gather + 0.092 * lunge - 0.15 * stagger);
         brow.position.y += 0.008 * beat - 0.009 * prep;
       }
     }
-    const mouth = at("mouth");
-    mouth.scale.y = 1 + 0.42 * impact + 0.52 * lunge - 0.11 * prep;
-    mouth.position.y -= 0.0056 * lunge;
+    if (rig.face?.morphTargetInfluences) {
+      const weights = rig.face.morphTargetInfluences;
+      weights[0] = close * 1.02;
+      weights[1] =
+        (k === "K" ? 0.23 : k === "A" ? 0.05 : 0.143) +
+        0.51 * prep +
+        0.24 * lunge +
+        0.18 * impact;
+      weights[2] = (k === "P" ? 0.16 : 0.087) * lunge + 0.152 * impact;
+      for (const d of sides) {
+        const lid = at("lid" + d);
+        lid.position.y -= close * 0.017 + 0.0015 * prep;
+        lid.scale.y *= 1 - 0.54 * close;
+        lid.position.z += close * 0.001;
+      }
+      const mane = at("mane");
+      mane.rotation.x = 0.095 + 0.128 * gather + 0.26 * lunge - 0.078 * stride;
+      mane.rotation.z = 0.092 * turn + 0.16 * sweep;
+      mane.rotation.y = 0.38 * sweep;
+    } else {
+      const mouth = at("mouth");
+      mouth.scale.y = 1 + 0.42 * impact + 0.52 * lunge - 0.11 * prep;
+      mouth.position.y -= 0.0056 * lunge;
+    }
     const cape = at("cape");
     cape.rotation.x +=
       0.22 * beat + 0.093 * stride + 0.327 * lunge - 0.14 * fade;
@@ -198,7 +273,7 @@ export function poseActor(root: T.Group, progress: number, phase: Phase): void {
     }
     if (k !== "P") {
       at("halo").rotation.z += dir * t * (walk ? pi / 4 : pi);
-      at("halo").scale.setScalar(1 + 0.175 * lunge + 0.048 * beat);
+      at("halo").scale.multiplyScalar(1 + 0.175 * lunge + 0.048 * beat);
       if (k === "K") {
         upper.rotation.y -= 0.274 * sweep;
         head.rotation.x += 0.109 * snap;
@@ -399,7 +474,11 @@ export function approachPose(root: T.Group, t: number, local: number) {
   }
   poseActor(root, t / 0.313, "move");
   if (blend <= 0) return;
-  const links = rigs.get(root)!.links;
+  const { links, face, cloth, hands } = rigs.get(root)!;
+  const fists = hands.map((h) => h.morphTargetInfluences![0]);
+  const drape = cloth[0]?.slice();
+  const weights = face?.morphTargetInfluences;
+  const start = weights?.slice();
   let cache = arrivals.get(root);
   if (!cache) {
     cache = Array.from(links, () => ({
@@ -417,6 +496,17 @@ export function approachPose(root: T.Group, t: number, local: number) {
     a.s.copy(o.scale);
   }
   poseActor(root, local, "execute");
+  hands.forEach((h, i) => {
+    const w = h.morphTargetInfluences!;
+    w[0] = T.MathUtils.lerp(fists[i], w[0], blend);
+  });
+  if (drape)
+    for (const curl of cloth)
+      for (let k = 0; k < 2; k++)
+        curl[k] = T.MathUtils.lerp(drape[k], curl[k], blend);
+  if (weights && start)
+    for (let j = 0; j < weights.length; j++)
+      weights[j] = T.MathUtils.lerp(start[j], weights[j], blend);
   i = 0;
   for (const { object: o } of links.values()) {
     const a = cache[i++];

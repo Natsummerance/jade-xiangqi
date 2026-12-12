@@ -39,7 +39,7 @@ export default defineConfig({
         // Never copy the recording workspace, even if it contains drafts or metadata.
         const files = all.filter(
           (p) =>
-            /^(?:seal\.svg|art\/(?:black|red|mountains|empire|company)\.webp|fonts\/(?:jade-brush\.woff2|OFL\.txt)|audio\/(?:bgm-[123]|move|capture|check|flip|select|shuffle|undo|win)\.mp3)$/.test(
+            /^(?:seal\.svg|art\/(?:(?:black|red|mountains|empire|company|cadet-v1|sovereign-v1|court-v1)\.webp|court-v1\.bin)|fonts\/(?:jade-brush\.woff2|OFL\.txt)|audio\/(?:bgm-[123]|move|capture|check|flip|select|shuffle|undo|win)\.mp3)$/.test(
               p,
             ) ||
             ((!hasCast || !site) &&

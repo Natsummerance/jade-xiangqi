@@ -181,6 +181,7 @@ test(
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     if (out) mkdirSync(out, { recursive: true });
     const src = `
+ import {preparePortraits} from './src/actors/life'
  import {Table} from './src/board'
  import {standard} from './src/common'
  import {performanceFor} from './src/performance'
@@ -188,6 +189,7 @@ test(
  const el=document.querySelector('main')
  window.boot=async()=>{
    await document.fonts.load('36px Brush')
+   await preparePortraits('${pathToFileURL(join(web, "public/art")).href}/')
    const table=new Table(el,()=>{})
    table.renderer.setPixelRatio(1)
    const original=table.scene.children.length
@@ -199,6 +201,28 @@ test(
     actor.traverse(n=>{if(n.geometry){count+=(n.geometry.index?.count??n.geometry.attributes.position.count)/3;draws++}else joints++})
     rigInfo[code]={count,draws,joints}
     if("KAP".includes(k)){
+      const face=actor.getObjectByName("expression")
+      if(!face?.material.map||face.morphTargetInfluences?.length!==3)throw Error(code+' portrait pack missing')
+      const body=actor.getObjectByName('body')
+      if(body.scale.x!==1||body.scale.y!==1||body.scale.z!==1)throw Error(code+' distorted spine')
+      for(const d of [-1,1]){
+        const fingers=actor.getObjectByName('fingers'+d)
+        if(fingers?.morphTargetInfluences?.length!==1)throw Error(code+' hand controls missing')
+        const bone=name=>actor.getObjectByName(name+d).position.length()
+        const thigh=bone('knee'),leg=thigh+bone('ankle')
+        const arm=bone('elbow')+bone('wrist')
+        if(arm/leg<.71||arm/leg>.83||thigh/leg<.49||thigh/leg>.55)throw Error(code+' limb proportions')
+      }
+      poseActor(actor,0,'move')
+      const rest=face.morphTargetInfluences[0]
+      poseActor(actor,.741,'move')
+      if(face.morphTargetInfluences[0]-rest<.85)throw Error(code+' blink')
+      actor.scale.setScalar(0)
+      poseActor(actor,0,'execute')
+      actor.traverse(o=>{
+        if(o.geometry?.attributes.position.array.some(v=>!Number.isFinite(v)))throw Error(code+' invalid vertices at zero scale')
+      })
+      actor.scale.setScalar(1)
       for(const d of [-1,1])for(const name of ['eye','knee','ankle','elbow','wrist','handTip']){
         if(!actor.getObjectByName(name+d))throw Error(code+' missing '+name+d)
       }
@@ -207,14 +231,14 @@ test(
       const mark=phase=>{
         approachPose(actor,phase,Math.max(0,(phase-.278)/.672))
         actor.updateMatrixWorld();const data=[]
-        actor.traverse(o=>data.push(...o.matrixWorld.elements))
+        actor.traverse(o=>data.push(...o.matrixWorld.elements,...(o.morphTargetInfluences??[])))
         return data
       }
       const a=mark(u-.00001),b=mark(u+.00001)
       if(b.some((v,i)=>!Number.isFinite(v)||Math.abs(v-a[i])>.01))throw Error(code+' jumps at '+u)
     }
     for(const phase of ['move','execute','death']){
-     const sample=()=>{poseActor(actor,.51,phase);actor.updateMatrixWorld();let data=[];actor.traverse(o=>data.push(...o.matrixWorld.elements));return data}
+     const sample=()=>{poseActor(actor,.51,phase);actor.updateMatrixWorld();let data=[];actor.traverse(o=>data.push(...o.matrixWorld.elements,...(o.morphTargetInfluences??[])));return data}
      const before=sample();poseActor(actor,.81,'death');const after=sample()
      if(after.some((x,i)=>!Number.isFinite(x)||Math.abs(x-before[i])>1e-6))throw Error(code+' rig drift')
     }

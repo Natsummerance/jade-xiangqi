@@ -14,6 +14,7 @@ import {
   foxEar,
   sunChime,
 } from "./costume";
+import { portrait3d } from "./life";
 import { portrait } from "./portrait";
 function crown(s: Atelier, head: Group) {
   if (s.sun) {
@@ -329,7 +330,7 @@ export function court(s: Atelier, body: Group, kind: string) {
     }
   }
   const arms = dress(s, body, upper, cape, kind);
-  portrait(s, head, kind);
+  if (!portrait3d(s, head, kind)) portrait(s, head, kind);
   diadem(s, head, kind);
   if (king) {
     crown(s, head);

@@ -1,3 +1,4 @@
+import { swordWind } from "./actors/current";
 import { Farewell } from "./actors/farewell";
 import { Flight } from "./actors/flight";
 import { guardPose } from "./actors/opera";
@@ -471,12 +472,13 @@ export class Table {
       this.draw();
     }
   }
-  run(ms: number, fn: (t: number) => void) {
+  run(ms: number, fn: (t: number) => void, accents: number[] = []) {
     this.busy = true;
     this.el.setAttribute("aria-busy", "true");
     this.finish = false;
     return new Promise<void>((resolve, reject) => {
-      let previous: number | undefined,
+      let nextAccent = 0,
+        previous: number | undefined,
         elapsed = 0,
         slow = 0,
         grace = 270;
@@ -494,12 +496,28 @@ export class Table {
         if (film) {
           slow = delta > 29 && delta < 300 ? slow + 1 : Math.max(0, slow - 1);
           const ratio = this.renderer.getPixelRatio();
-          if (slow >= 5 && ratio > initial * 0.66) {
+          if (
+            delta > 156 &&
+            ratio > initial * 0.6 &&
+            document.visibilityState === "visible"
+          ) {
+            this.renderer.setPixelRatio(initial * 0.58);
+            slow = 0;
+          } else if (slow >= 5 && ratio > initial * 0.66) {
             this.renderer.setPixelRatio(Math.max(initial * 0.66, ratio * 0.81));
             slow = 0;
           }
         }
-        const t = this.finish ? 1 : Math.min(1, (elapsed * this.speed) / ms);
+        let t = this.finish ? 1 : Math.min(1, (elapsed * this.speed) / ms);
+        // A stalled GPU can jump across an entire royal cut. Keep one visible
+        // frame at each dramatic accent, without slowing a normal cadence.
+        if (!this.finish && !document.hidden && t >= accents[nextAccent]) {
+          const cue = accents[nextAccent++];
+          if ((t - cue) * ms > 72) {
+            t = cue;
+            elapsed = (ms * cue) / this.speed;
+          }
+        }
         try {
           fn(t);
           this.draw();
@@ -590,6 +608,8 @@ export class Table {
     const lastSquare = funeral ? this.point(kingIndex) : null;
     const flourish = actor ? new Flourish(actor, plan.casting, taking) : null;
     const head = actor?.getObjectByName("head");
+    const human = !!actor?.getObjectByName("expression");
+    const wind = actor && taking ? swordWind(actor, plan.casting) : undefined;
     const delta = b.clone().sub(a),
       length = delta.length();
     const axis = length > 0 ? delta.normalize() : new V(0, 0, 1);
@@ -728,7 +748,10 @@ export class Table {
           if (!skipped) cue("voice");
           let t = Math.max(0, Math.min(1, (ms - turn) / play));
           if (cinematic && taking)
-            t -= 0.84 * (t - 0.65) * Math.exp(-(((t - 0.65) / 0.047) ** 2));
+            t -=
+              (human ? 0.933 : 0.84) *
+              (t - 0.65) *
+              Math.exp(-(((t - 0.65) / 0.047) ** 2));
           const disc = replacement || token;
           const p = smooth((t - 0.1) / 0.565),
             arc = Math.sin(p * Math.PI);
@@ -736,7 +759,9 @@ export class Table {
           const recoil = smooth((t - 0.643) / 0.133);
           const land = smooth((t - 0.72) / 0.224);
           const approach = smooth((t - 0.085) / 0.438);
-          const flash = Math.exp(-(((t - 0.654) / 0.017) ** 2));
+          const flash = Math.exp(
+            -(((t - 0.652) / (human ? 0.0085 : 0.017)) ** 2),
+          );
           const power = smooth(t / 0.158) * (1 - smooth((t - 0.797) / 0.18));
           pos.lerpVectors(a, b, p);
           target.copy(b);
@@ -842,7 +867,7 @@ export class Table {
                   1.28 + 0.38 * climax,
                 );
                 const vertical = aspect < 0.9;
-                look.copy(k).y = 1.027 + 0.098 * climax;
+                look.copy(k).y = 1.105 + 0.225 * climax;
                 const z = smooth(u / 0.159) * (1 - smooth((u - 0.731) / 0.269));
                 const yaw = king.rotation.y + 0.68 - u * 0.89;
                 camera(
@@ -851,7 +876,7 @@ export class Table {
                   yaw,
                   0.094 + 0.17 * u,
                   Math.max(1, 0.69 / aspect) *
-                    (10.57 + 1.41 * u - 2.42 * climax),
+                    (9.16 + 1.41 * u - 4.174 * climax),
                   vertical ? 0 : 0.143 * z,
                   vertical ? -0.108 * z : 0,
                   -0.07 * z,
@@ -874,6 +899,7 @@ export class Table {
             const local = taking
               ? Math.max(0, Math.min(1, (t - 0.278) / 0.672))
               : t;
+            wind?.(local);
             if (taking) approachPose(actor, t, local);
             else poseActor(actor, t, "move");
             if (other) {
@@ -926,6 +952,19 @@ export class Table {
               (taking
                 ? 14.7 + 0.89 * wide - 1.05 * hit + 0.97 * recoil
                 : 11.48 + 0.64 * arc);
+            let roll = 0;
+            if (human && taking) {
+              // Hold the line of action. Ride the low step, then turn into the
+              // two-shot as the forward foot lands. No axis crossing on a spin.
+              const gather = smooth((t - 0.348) / 0.173);
+              const slide = smooth((t - 0.474) / 0.238);
+              const close = gather * (1 - smooth((t - 0.679) / 0.188));
+              pitch -= close * (0.341 - 0.137 * slide);
+              yaw += side * close * (-0.261 + 0.384 * slide);
+              distance -= fit * close * (2.44 + 1.52 * hit);
+              look.y += close * (0.132 - 0.079 * hit);
+              roll = side * close * (-0.082 + 0.088 * slide);
+            }
             const shot = flight?.shot(t, aspect, look, pos, target);
             if (shot) {
               yaw = shot.yaw;
@@ -942,18 +981,29 @@ export class Table {
             }
             if (cut > 0 && head) {
               const eye = head.getWorldPosition(new V());
-              eye.y -= 0.041;
+              eye.y -= human ? 0.016 : 0.041;
+              let portraitYaw = actor.rotation.y + side * (0.51 - 0.475 * u);
+              if (human) {
+                const front = head.getWorldDirection(new V());
+                const aim =
+                  Math.atan2(front.x, front.z) + side * (0.56 - 0.43 * u);
+                const delta = aim - portraitYaw;
+                portraitYaw += Math.atan2(Math.sin(delta), Math.cos(delta));
+                eye.addScaledVector(front, 0.04);
+              }
               look.lerp(eye, cut);
-              yaw = T.MathUtils.lerp(
-                yaw,
-                actor.rotation.y + side * (0.51 - 0.475 * u),
+              yaw = T.MathUtils.lerp(yaw, portraitYaw, cut);
+              pitch = T.MathUtils.lerp(
+                pitch,
+                human ? 0.018 + 0.048 * u : 0.048 + 0.092 * u,
                 cut,
               );
-              pitch = T.MathUtils.lerp(pitch, 0.048 + 0.092 * u, cut);
+              const dolly = human
+                ? 2.416 - 0.52 * u
+                : ("RNB".includes(plan.casting[1]) ? 5.82 : 4.44) - 0.94 * u;
               distance = T.MathUtils.lerp(
                 distance,
-                (("RNB".includes(plan.casting[1]) ? 5.82 : 4.44) - 0.94 * u) *
-                  Math.max(1, 0.95 / aspect),
+                dolly * Math.max(1, 0.95 / aspect),
                 cut,
               );
               // Let the foreground shoulder leave through the same screen edge it
@@ -973,8 +1023,9 @@ export class Table {
               distance,
               vertical ? 0 : 0.136 * cut,
               vertical ? -0.125 * cut : 0,
-              0.083 * cut +
-                side * flash * 0.054 +
+              roll * (1 - cut) +
+                0.046 * cut +
+                side * flash * (human ? 0.034 : 0.054) +
                 (shot?.bank ?? 0) * (1 - cut) * z,
             );
             lights.apply(shot?.light ?? pos, yaw, z, flash, cut);
@@ -991,6 +1042,14 @@ export class Table {
             if (victim) victim.scale.setScalar(1 - smooth((t - 0.57) / 0.3));
           }
         },
+        !alarm
+          ? []
+          : funeral && m.check && !takenKing
+            ? [
+                (end + 0.185 * (total - end)) / total,
+                (end + 0.51 * (total - end)) / total,
+              ]
+            : [(end + (funeral ? 0.51 : 0.275) * (total - end)) / total],
       );
     } finally {
       layer?.dispose();

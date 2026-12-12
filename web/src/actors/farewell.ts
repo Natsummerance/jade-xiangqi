@@ -124,11 +124,21 @@ export class Farewell {
       0.158 - 0.28 * step(t, 0.04, 0.26) - 0.157 * recoil + 0.61 * bow;
     j.head.rotation.y = d * (0.37 * recoil - 0.18 * bow);
     j.halo.rotation.z = d * (0.83 * t + recoil * 0.191);
-    j.halo.scale.setScalar(1 - step(t, 0.361, 0.416));
+    j.halo.scale.multiplyScalar(1 - step(t, 0.361, 0.416));
     j.cape.rotation.x += 0.44 * recoil + 0.57 * sink;
-    j.skirt.scale.y = 1 - 0.39 * sink;
+    j.skirt.scale.y *= 1 - 0.39 * sink;
+    const weights = (j.expression as T.Mesh | undefined)?.morphTargetInfluences;
+    const close = step(t, 0.36, 0.516);
+    if (weights) {
+      weights[0] = close;
+      weights[1] = 0.22 + recoil * 0.34;
+    }
     for (const side of [-1, 1]) {
-      j["eye" + side].scale.y = 1 - 0.975 * step(t, 0.36, 0.516);
+      if (weights) {
+        j["lid" + side].position.y -= close * 0.017;
+        j["lid" + side].scale.y *= 1 - 0.54 * close;
+        j["eye" + side].position.z -= close * 0.0063;
+      } else j["eye" + side].scale.y = 1 - 0.975 * close;
       j["arm" + side].rotation.z += side * (0.49 * recoil + 0.16 * sink);
       j["arm" + side].rotation.x +=
         -0.43 * recoil - (side === d ? 0.76 : 0.36) * bend + 0.4 * bow;
@@ -214,10 +224,10 @@ export class Farewell {
     const portrait = step(u, 0.04, 0.152) * (1 - step(u, 0.268, 0.38));
     const yaw = this.dir * (0.62 - 0.94 * u + 0.12 * fracture);
     this.spot.copy(point).y =
-      1.003 - 0.42 * kneel + 0.268 * portrait + 0.314 * step(u, 0.655, 0.899);
+      1.003 - 0.42 * kneel + 0.448 * portrait + 0.314 * step(u, 0.655, 0.899);
     const distance =
       Math.max(1, (vertical ? 0.741 : 0.786) / aspect) *
-      lerp(10.1 + 1.86 * kneel, 5.43, portrait);
+      lerp(10.1 + 1.86 * kneel, 3.174, portrait);
     layer.paint(
       1,
       checking ? clamp(u / 0.32, 0, 1) : 0,

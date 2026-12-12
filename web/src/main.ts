@@ -63,6 +63,7 @@ import {
   transcript,
 } from "./model";
 import "./salon.css";
+import { preparePortraits } from "./actors/life";
 import { gallery } from "./gallery";
 import { Journey } from "./journey";
 import { Coach, canStudy } from "./coach";
@@ -1368,6 +1369,7 @@ async function boot() {
   const [data] = await Promise.all([
     api("state"),
     document.fonts.load("40px Brush"),
+    preparePortraits().catch((e) => console.warn("Using carved portraits", e)),
   ]);
   table = new Table($("#stage"), pick);
   let returnLobby = false;

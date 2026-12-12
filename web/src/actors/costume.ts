@@ -1,3 +1,4 @@
+import { palm3d } from "./life";
 /** Cut the robe from curved panels and lay the braid back onto the same surface.
  * Coordinates are local to each articulated joint. All trims share the three
  * enamel / gilding / light batches of the underlying figure. */
@@ -460,54 +461,94 @@ function vest(s: Atelier, upper: Group, kind: string) {
       (0.073 * t - 0.004) * (0.79 + 0.21 * sin(t * pi)) +
       0.014 * sin(t * pi) +
       lift;
-    return [r * sin(a), t * 0.395, r * 0.74 * cos(a) + 0.008 * sin(pi * t)];
+    const pleat =
+      (0.006 * sin(a * 15 + t * 9) + 0.003 * sin(a * 29 - t * 6)) * sin(pi * t);
+    return [
+      (r + pleat) * sin(a),
+      t * 0.395 - t ** 5 * (0.031 * cos(a) ** 2 + 0.013),
+      (r * 0.74 + pleat) * cos(a) + 0.008 * sin(pi * t),
+    ];
   };
-  cloth(s, upper, "coat", 38, 9, (a, t) => cut(tau * a, t));
-  s.band(upper, "shade", [0, 0.369, 0], 0.236, 0.13, 0.143, [1, 1, 0.78]);
-  s.band(
-    upper,
-    s.sun ? "porcelain" : "ink",
-    [0, 0.438, 0.009],
-    0.116,
-    0.097,
-    0.092,
-    [1, 1, 0.85],
-  );
+  cloth(s, upper, "coat", 122, 27, (a, t) => cut(tau * a, t));
+  // The shoulder seam runs back into a pleated standing collar. Its fronts
+  // descend to the crossed lapels, following the clavicles instead of a ring.
+  const yoke = (a: number, t: number, lift = 0): V => {
+    const front = Math.pow(0.5 + 0.5 * cos(a), 6);
+    const r =
+      0.241 - 0.144 * t + 0.005 * sin(25 * a + 7 * t) * sin(pi * t) + lift;
+    const h =
+      0.395 -
+      (1 - t) * (0.031 * cos(a) ** 2 + 0.013) +
+      0.077 * t -
+      0.085 * front * t +
+      0.006 * sin(9 * a) * sin(pi * t);
+    return [
+      r * sin(a),
+      h,
+      (r * (0.74 + 0.24 * t) + 0.012 * t) * cos(a) + 0.008 * t,
+    ];
+  };
+  for (const d of sides)
+    s.oval(
+      upper,
+      "coat",
+      [d * 0.215, 0.321, 0],
+      [0.112, 0.067, 0.124],
+      [0, 0, -d * 0.32],
+    );
+  cloth(s, upper, "coat", 132, 21, (u, t) => yoke(tau * u, t));
+  s.band(upper, "ink", [0, 0.451, 0.002], 0.084, 0.077, 0.139, [1, 1, 0.97]);
   for (const d of sides) {
-    for (let j = 0; j < 3; j++) {
-      s.curl(
+    const fold = (u: number, v: number): V => {
+      const a = d * (pi - (pi + 0.42) * u);
+      const p = 0.106 + v * 0.046 + 0.005 * sin(v * 10) + 0.006 * sin(u * 9);
+      const h =
+        0.48 - 0.047 * v - 0.025 * Math.pow(u, 3) - 0.126 * Math.pow(u, 9);
+      return [
+        p * sin(a),
+        h,
+        (p + 0.006 + 0.038 * Math.pow(u, 7)) * cos(a) +
+          0.013 +
+          (d > 0 ? 0.009 : 0) * u,
+      ];
+    };
+    cloth(s, upper, aide ? "porcelain" : "coat", 68, 14, fold);
+    for (const v of [0.015, 0.12, 0.65, 0.79, 0.94]) {
+      stitch(
+        s,
         upper,
-        j === 0 ? "bronze" : j === 1 ? "silk" : "metal",
-        [
-          [0.165 * d, 0.388 - 0.019 * j, 0.096],
-          [0.086 * d, 0.333 - 0.018 * j, 0.172],
-          [0.018 * d, 0.301 - 0.021 * j, 0.191],
-          [-0.056 * d, 0.269 - 0.023 * j, 0.182],
-        ],
-        0.011,
-        0.006,
-        undefined,
-        12,
+        v === 0.65 ? "bronze" : v === 0.015 ? "light" : "metal",
+        v === 0.65 ? 0.0042 : 0.00186,
+        53,
+        (u) => fold(u, v),
+      );
+    }
+    stitch(s, upper, "light", 0.0011, 132, (u) =>
+      fold(u, 0.39 + 0.19 * sin(41 * pi * u)),
+    );
+    stitch(s, upper, "metal", 0.0013, 132, (u) =>
+      fold(u, 0.39 - 0.19 * sin(41 * pi * u)),
+    );
+    for (let j = 1; j <= 14; j++) {
+      const t = j / 15;
+      s.gem(
+        upper,
+        j % 3 ? "bronze" : "jade",
+        fold(t, 0.39),
+        [0.0034, 0.005, 0.0036],
       );
     }
   }
-  for (let j = 0; j < 3; j++)
-    circ(
-      s,
-      upper,
-      j === 1 ? "metal" : "bronze",
-      [0, 0.414 + j * 0.012, 0.007],
-      0.149 - 0.009 * j,
-      0.115 - 0.006 * j,
-      0.005,
-    );
   for (const d of sides) {
     const lapel = (u: number, t: number): V => {
       const theta = d * (0.98 - 1.49 * t + u * 0.153);
       return cut(
         theta,
-        0.983 - 0.856 * t,
-        0.012 + (d === 1 ? 0.013 : 0) + 0.007 * (1 - u * u),
+        1 - 0.856 * t,
+        0.014 +
+          (d === 1 ? 0.013 : 0) +
+          0.007 * (1 - u * u) +
+          0.004 * cos(5 * u + 9 * t),
       );
     };
     cloth(
@@ -522,21 +563,52 @@ function vest(s: Atelier, upper: Group, kind: string) {
       stitch(s, upper, e > 0 ? "metal" : "light", 0.005, 14, (t) =>
         lapel(e, t),
       );
+    for (const e of sides)
+      stitch(s, upper, "bronze", 0.0017, 23, (t) => lapel(e * 0.71, t));
+    stitch(s, upper, "metal", 0.0014, 93, (t) =>
+      lapel(0.33 * sin(24 * pi * t), t),
+    );
     if (!aide) {
-      // Three staggered rows of fluted plates follow the changing width of the ribcage.
-      for (let j = 0; j < 3; j++)
-        for (let l = 0; l < 4; l++) {
-          const f = (u: number, v: number) =>
-            cut(
-              d * (0.36 + 0.279 * l + 0.085 * (j % 2) + 0.135 * u),
-              0.736 - j * 0.209 - v * (0.247 - 0.064 * u * u),
-              0.018 + 0.011 * v + 0.011 * (1 - u * u),
+      // Each overlapping scale has a convex spine, rolled lower lip and two
+      // tie holes. The top course rises towards the shoulder.
+      for (let row = 0; row < 5; row++)
+        for (let i = 0; i < 7; i++) {
+          const theta = 0.29 + 0.197 * i + 0.064 * (row % 2);
+          const f = (u: number, v: number, bias = 0) => {
+            const a = theta + 0.102 * u;
+            const h = 0.742 + 0.216 * sin(a) ** 2 - 0.146 * row;
+            const rib = 0.0035 * cos(u * 4.7) + 0.006 * (1 - u * u);
+            return cut(
+              d * a,
+              h - v * (0.195 - 0.052 * u * u),
+              0.031 + 0.019 * v + rib - 0.002 * row + bias,
             );
-          cloth(s, upper, (j + l) % 3 ? "shade" : "bronze", 6, 4, (u, v) =>
-            f(u * 2 - 1, v),
+          };
+          cloth(
+            s,
+            upper,
+            (row + i) % 5 === 0 ? "bronze" : row % 3 === 0 ? "ink" : "shade",
+            10,
+            7,
+            (u, v) => f(2 * u - 1, v),
           );
-          stitch(s, upper, "metal", 0.004, 5, (t) => f(2 * t - 1, 1));
-          s.gem(upper, "metal", f(0, 0.586), [0.007, 0.011, 0.007]);
+          stitch(s, upper, "metal", 0.0026, 9, (t) => f(2 * t - 1, 1));
+          stitch(s, upper, "bronze", 0.00135, 8, (t) =>
+            f(2 * t - 1, 0.846, 0.001),
+          );
+          for (const e of sides)
+            s.oval(
+              upper,
+              "light",
+              f(e * 0.67, 0.49, 0.001),
+              [0.0026, 0.0036, 0.0032],
+            );
+          s.gem(
+            upper,
+            i % 3 ? "metal" : "jade",
+            f(0, 0.62, 0.001),
+            [0.0045, 0.009, 0.0045],
+          );
         }
     }
   }
@@ -616,7 +688,7 @@ function shoulders(s: Atelier, arm: Group, d: number, kind: string) {
     cloth(
       s,
       arm,
-      j === 2 ? "metal" : j === 1 ? "bronze" : "shade",
+      j === 2 ? "shade" : j === 1 ? "bronze" : "ink",
       29,
       7,
       (u, t) => point(u * tau, t),
@@ -686,62 +758,63 @@ function shoulders(s: Atelier, arm: Group, d: number, kind: string) {
   }
 }
 
-/** Cupped gauntlet. Each of the four fingers and thumb have articulated-looking
- * folds at the joints, separate nail caps and a dark gutter at the knuckle. */
+/** Retain the carved mitten for offline play if the mesh pack fails. */
 function hand(s: Atelier, wrist: Group, d: number, kind: string) {
-  const flowing = kind === "A" || (!s.sun && kind === "P");
-  const lining: Paint = flowing ? "porcelain" : "boot";
-  s.oval(
-    wrist,
-    lining,
-    [0, -0.037, 0.03],
-    [0.059, 0.069, 0.046],
-    [-0.56, 0, 0],
-  );
-  s.oval(
-    wrist,
-    flowing ? "white" : "bronze",
-    [0, -0.035, 0.012],
-    [0.062, 0.057, 0.036],
-    [-0.37, 0, 0],
-  );
-  for (let j = 0; j < 4; j++) {
-    const x = (j - 1.5) * 0.026 * d;
-    const h = 1 - 0.07 * Math.abs(j - 1) - 0.154 * (j === 3 ? 1 : 0);
-    const k = j * 0.004;
-    const at: V = [x, -0.075 + k, 0.041];
-    const fold: V = [x * 1.11, -0.115 * h, 0.067];
-    const end: V = [x * 0.98, -(flowing ? 0.128 : 0.093) * h, 0.089 + k];
-    s.curl(wrist, lining, [at, fold, end], 0.015, 0.012, undefined, 7);
-    s.oval(wrist, lining, end, [0.012, 0.014, 0.013]);
+  if (!palm3d(s, wrist, d, kind)) {
+    const flowing = kind === "A" || (!s.sun && kind === "P");
+    const lining: Paint = flowing ? "porcelain" : "boot";
     s.oval(
       wrist,
-      flowing ? "porcelain" : "metal",
-      [fold[0], fold[1] - 0.004, fold[2] - 0.006],
-      [0.013, 0.012, 0.014],
+      lining,
+      [0, -0.037, 0.03],
+      [0.059, 0.069, 0.046],
+      [-0.56, 0, 0],
     );
-    s.gem(
+    s.oval(
       wrist,
-      j === 1 ? "jade" : "bronze",
-      [x, at[1] + 0.011, 0.019],
-      [0.012, 0.02, 0.011],
+      flowing ? "white" : "bronze",
+      [0, -0.035, 0.012],
+      [0.062, 0.057, 0.036],
+      [-0.37, 0, 0],
     );
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 1.5) * 0.026 * d;
+      const h = 1 - 0.07 * Math.abs(j - 1) - 0.154 * (j === 3 ? 1 : 0);
+      const k = j * 0.004;
+      const at: V = [x, -0.075 + k, 0.041];
+      const fold: V = [x * 1.11, -0.115 * h, 0.067];
+      const end: V = [x * 0.98, -(flowing ? 0.128 : 0.093) * h, 0.089 + k];
+      s.curl(wrist, lining, [at, fold, end], 0.015, 0.012, undefined, 7);
+      s.oval(wrist, lining, end, [0.012, 0.014, 0.013]);
+      s.oval(
+        wrist,
+        flowing ? "porcelain" : "metal",
+        [fold[0], fold[1] - 0.004, fold[2] - 0.006],
+        [0.013, 0.012, 0.014],
+      );
+      s.gem(
+        wrist,
+        j === 1 ? "jade" : "bronze",
+        [x, at[1] + 0.011, 0.019],
+        [0.012, 0.02, 0.011],
+      );
+    }
+    s.curl(
+      wrist,
+      lining,
+      [
+        [-d * 0.042, -0.014, 0.045],
+        [-d * 0.062, -0.034, 0.067],
+        [-d * 0.049, -0.054, 0.089],
+        [-d * 0.027, -0.067, 0.102],
+      ],
+      0.023,
+      0.015,
+      undefined,
+      9,
+    );
+    s.oval(wrist, lining, [-d * 0.027, -0.067, 0.102], [0.017, 0.017, 0.016]);
   }
-  s.curl(
-    wrist,
-    lining,
-    [
-      [-d * 0.042, -0.014, 0.045],
-      [-d * 0.062, -0.034, 0.067],
-      [-d * 0.049, -0.054, 0.089],
-      [-d * 0.027, -0.067, 0.102],
-    ],
-    0.023,
-    0.015,
-    undefined,
-    9,
-  );
-  s.oval(wrist, lining, [-d * 0.027, -0.067, 0.102], [0.017, 0.017, 0.016]);
   s.band(
     wrist,
     "metal",
@@ -773,8 +846,11 @@ function sleeve(s: Atelier, upper: Group, d: number, kind: string) {
   };
   cloth(s, arm, "coat", 32, 16, (u, v) => cut(tau * u, v));
   s.oval(elbow, "shade", [0, 0.007, 0.006], [0.084, 0.079, 0.084]);
-  if (!aide) shoulders(s, arm, d, kind);
-  else {
+  if (!aide) {
+    const pauldron = s.joint(arm, "pauldron" + d, [d * 0.009, 0.005, 0]);
+    pauldron.scale.set(0.83, 0.77, 0.91);
+    shoulders(s, pauldron, d, kind);
+  } else {
     s.oval(arm, "coat", [d * 0.012, 0.022, 0], [0.105, 0.106, 0.115]);
     for (let j = 0; j < 4; j++) {
       const h = j * 0.014;

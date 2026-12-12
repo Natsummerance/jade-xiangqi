@@ -1,3 +1,4 @@
+import { swordWind } from "./actors/current";
 import * as T from "three";
 import { createActor, poseActor, createFX, poseFX } from "./actors";
 import { names } from "./ink";
@@ -102,6 +103,7 @@ export function gallery(back: () => void) {
   const gleam = new T.PointLight(0xffa043, 0, 3.6);
   gleam.position.set(-0.45, 0.78, 0.69);
   root.add(gleam);
+  let wind: ReturnType<typeof swordWind>;
   let aura: T.Group | undefined,
     lit = false;
   let current: T.Group | undefined,
@@ -152,6 +154,8 @@ export function gallery(back: () => void) {
     root.add(aura);
     gleam.color.setHex(code[0] === "r" ? 0xffa043 : 0x46faff);
     current = createActor(code);
+    wind = swordWind(current, code);
+    if (target > 1.75) target = wind ? 4.57 : 2.63;
     root.add(current);
     phase = 0.12;
     dirty = true;
@@ -208,19 +212,30 @@ export function gallery(back: () => void) {
         : 1,
     );
     poseActor(current, phase, pose);
+    wind?.(lit && pose === "execute" ? phase : 0);
     if (aura) {
       aura.visible = lit;
-      if (lit) poseFX(aura, phase, pose === "execute");
+      if (lit)
+        poseFX(
+          aura,
+          wind && pose === "execute" ? 0.278 + phase * 0.672 : phase,
+          pose === "execute",
+        );
       gleam.intensity = lit
         ? 0.19 +
           (pose === "execute" ? 1.26 : 0.24) *
-            Math.exp(-(((phase - 0.65) / 0.084) ** 2))
+            Math.exp(-(((phase - (wind ? 0.554 : 0.65)) / 0.084) ** 2))
         : 0;
     }
     if (playing && drag < 0 && !reduce) drift = 0.14 * Math.sin(age * 0.65);
     root.rotation.y = yaw + drift;
     current.getObjectByName("head")!.getWorldPosition(head);
-    center.set(0, 0.855, 0).lerp(head, Math.min(0.956, (zoom - 1) * 0.65));
+    center
+      .set(0, 0.858, 0)
+      .lerp(
+        head,
+        Math.min(wind ? 0.978 : 0.956, (zoom - 1) * (wind ? 0.37 : 0.65)),
+      );
     const dist = (4.02 * Math.max(1, 0.93 / cam.aspect)) / zoom;
     cam.position
       .copy(center)
@@ -273,7 +288,7 @@ export function gallery(back: () => void) {
       btn.textContent = speed + "×";
     }
     if (orbit === "near") {
-      target = target > 1.75 ? 1 : 2.63;
+      target = target > 1.75 ? 1 : wind ? 4.57 : 2.63;
       pitch = target > 1 ? 0.028 : 0.12;
     }
     if (orbit === "reset") {
@@ -309,7 +324,11 @@ export function gallery(back: () => void) {
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    target = T.MathUtils.clamp(target * Math.exp(-e.deltaY * 0.002), 0.82, 3.5);
+    target = T.MathUtils.clamp(
+      target * Math.exp(-e.deltaY * 0.002),
+      0.82,
+      wind ? 6.8 : 3.5,
+    );
     dirty = true;
   };
   size();

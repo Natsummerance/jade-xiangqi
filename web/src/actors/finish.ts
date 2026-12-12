@@ -44,7 +44,8 @@ export function dressMaterial(m: T.Material, sun: boolean) {
   if (!(m instanceof T.MeshStandardMaterial)) return;
   const alloy = m.metalness > 0.3,
     portrait = m.userData.portrait || "",
-    skin = portrait === "skin",
+    complexion = portrait === "lotus" || portrait === "sandal",
+    skin = portrait === "skin" || complexion,
     hair = portrait === "locks" || portrait === "brows",
     eye = portrait === "iris" || portrait === "cornea",
     fabric = !portrait && !alloy;
@@ -64,7 +65,7 @@ export function dressMaterial(m: T.Material, sun: boolean) {
           "#include <color_fragment>",
           `
      #include <color_fragment>
-     vec3 uvw=weaveAt*${alloy ? "3.5" : portrait ? "7.5" : "2.25"};
+     vec3 uvw=weaveAt*${alloy ? "2.5" : skin ? "1.35" : portrait ? "7.5" : "2.25"};
      vec3 wt=pow(abs(axis),vec3(5.));
      wt/=max(dot(wt,vec3(1.)),.0001);
      vec3 dye=texture2D(jadeTextile,uvw.xy).rgb*wt.z+texture2D(jadeTextile,uvw.zy).rgb*wt.x+texture2D(jadeTextile,uvw.xz).rgb*wt.y;
@@ -79,10 +80,22 @@ export function dressMaterial(m: T.Material, sun: boolean) {
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.89+vec3(.32,.181,.073),emboss*(.08+rich*.32));`
          : alloy
            ? `
-      diffuseColor.rgb*=1.+.115*grain-.22*emboss;`
+      diffuseColor.rgb*=(.86+.10*grain-.12*emboss)*vec3(1.,.98,.94);`
            : skin
              ? `
-      diffuseColor.rgb*=1.+.034*grain;
+      vec3 basis = diffuse * vColor.rgb;
+      float feminine=${portrait === "lotus" ? "1." : "0."};
+      diffuseColor.rgb=mix(basis,diffuseColor.rgb,.398);
+      vec2 faceUV=vec2(abs(weaveAt.x),weaveAt.y);
+      float medial=smoothstep(.112,.174,weaveAt.z);
+      vec2 shadow=vec2((faceUV.x-.069)/.045,(faceUV.y-.005-(faceUV.x-.058)*.236)/.017);
+      vec2 lipUV=vec2(faceUV.x/mix(.049,.041,feminine),(faceUV.y+mix(.123,.103,feminine)-.003*pow(faceUV.x/.044,2.))/mix(.011,.013,feminine));
+      float stain=(1.-smoothstep(.54,1.24,length(lipUV)))*medial;
+      float line=(1.-smoothstep(.02,.23,abs(lipUV.y)))*(1.-smoothstep(.72,1.09,lipUV.x))*medial;
+      diffuseColor.rgb*=1.-vec3(.21,.51,.44)*exp(-dot(shadow,shadow))*medial;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.632,.068,.11)*(.95+.21*smoothstep(0.,.7,-lipUV.y)),stain*(.44+.455*feminine));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.013,.042),.76*line);
+      diffuseColor.rgb*=1.+.022*grain;
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,.82,.79),smoothstep(.008,.123,abs(weaveAt.x))*.32);`
              : hair
                ? `
@@ -99,7 +112,7 @@ export function dressMaterial(m: T.Material, sun: boolean) {
      vec3 jx=dFdx(-vViewPosition),jy=dFdy(-vViewPosition);
      vec3 j1=cross(jy,normal),j2=cross(normal,jx);
      float det=dot(jx,j1);
-     float relief=${alloy ? "-.00115*emboss+.00025*grain" : fabric ? ".0009*emboss+.00051*thread+.00015*grain" : hair ? ".00024*thread" : skin ? ".000038*grain" : "0."};
+     float relief=${alloy ? "-.00044*emboss+.00012*grain" : fabric ? ".00065*emboss+.00025*thread+.00014*grain" : hair ? ".00024*thread" : skin ? ".000038*grain" : "0."};
      vec3 grad=sign(det)*(dFdx(relief)*j1+dFdy(relief)*j2);
      normal=normalize(normal-grad/max(abs(det),.00000001));`,
         )
@@ -110,25 +123,30 @@ export function dressMaterial(m: T.Material, sun: boolean) {
      float silhouette=pow(clamp(1.-abs(dot(normal,eyeVec)),0.,1.),3.);
      vec3 rimTint=${sun ? "vec3(1.,.49,.19)" : "vec3(.21,.83,1.)"};
      float rimLight=smoothstep(-.34,.91,dot(normal,normalize(vec3(-.94,.4,-.1))));
-     outgoingLight+=rimTint*silhouette*(.023+.52*rimLight);
+     outgoingLight+=rimTint*silhouette*(${skin || hair ? ".006+.168" : ".021+.417"}*rimLight);
      vec3 reflected=reflect(-eyeVec,normal);
      ${
        alloy
          ? `
        float lightStrip=smoothstep(.68,.99,reflected.y)*.69+.54*pow(max(0.,1.-abs(reflected.y+.22)),16.);
        float glint=pow(max(0.,dot(reflected,normalize(vec3(.4,.8,.41)))),46.);
-       outgoingLight+=(lightStrip+glint*.76)*(.1+diffuseColor.rgb*.58)*(1.-emboss*.41);`
+       outgoingLight+=(lightStrip+glint*.76)*(.028+diffuseColor.rgb*.32)*(1.-emboss*.41);`
          : skin
            ? `
+       float frontKey=dot(normal,normalize(vec3(-.61,.52,.9)));
+       float wash=smoothstep(-.36,.44,frontKey);
+       outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.62,.454,.5),vec3(1.06,1.04,1.12),wash),.33);
        float wrap=pow(1.-clamp(dot(normal,eyeVec),0.,1.),2.);
-       outgoingLight+=diffuseColor.rgb*vec3(.32,.134,.12)*(.28+wrap);
-       outgoingLight+=vec3(.25,.078,.04)*wrap*.21;`
+       outgoingLight+=diffuseColor.rgb*vec3(.14,.095,.082)*(.15+wrap);
+       outgoingLight+=vec3(.25,.078,.04)*wrap*.133;`
            : hair
              ? `
        outgoingLight+=rimTint*diffuseColor.rgb*.26*pow(max(0.,1.-abs(reflected.y-.27)),9.)*(1.+thread);`
              : eye
                ? `
-       outgoingLight+=vec3(.73,.87,1.)*pow(max(0.,dot(reflected,normalize(vec3(-.65,.53,.65)))),42.)*.71;`
+       outgoingLight=mix(outgoingLight,diffuseColor.rgb,.72);
+       ${portrait === "cornea" ? "outgoingLight=vec3(1.0);" : ""}
+       outgoingLight+=vec3(.55,.65,.76)*pow(max(0.,dot(reflected,normalize(vec3(-.65,.53,.65)))),42.)*.71;`
                : ""
      }
      #include <opaque_fragment>
