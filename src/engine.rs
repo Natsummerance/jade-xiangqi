@@ -1424,3 +1424,6 @@ mod tests {
 
 #[cfg(test)]
 mod books;
+
+#[cfg(test)]
+mod journey;

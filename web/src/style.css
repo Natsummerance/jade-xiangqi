@@ -2440,3 +2440,12 @@ dialog:is(.settings, .setup)::backdrop {
     transition: none;
   }
 }
+#caption:has([data-do="pause"] + button) {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+#caption button:hover:not(:disabled) {
+  background: var(--wine);
+  color: var(--paper);
+}

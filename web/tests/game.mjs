@@ -184,9 +184,7 @@ test(
         .textContent.includes("节选赏读"),
     );
     assert.equal(Number(await seek.inputValue()), 0);
-    if (
-      existsSync(root + "web/dist/audio/game/history/ink/textorigins.mp3")
-    ) {
+    if (existsSync(root + "web/dist/audio/game/history/ink/textorigins.mp3")) {
       await p.waitForSelector(".folio-track input:enabled");
       await seek.press("PageUp");
       await seek.press("PageUp");
@@ -275,6 +273,12 @@ test(
       await sleep(150);
     };
     await start("pvp", "standard");
+    await click("pause");
+    await p.waitForSelector('#caption [data-do="pause"]');
+    assert.ok((await api()).paused);
+    await click("pause");
+    await p.waitForSelector('#caption [data-do="pause"]', { state: "hidden" });
+    assert.ok(!(await api()).paused);
     await p.mouse.click(827, 641);
     await p.mouse.click(814, 177);
     await wait("skip");

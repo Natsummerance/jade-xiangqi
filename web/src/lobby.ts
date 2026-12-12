@@ -119,6 +119,7 @@ export function paintLobby(g?: Game) {
           item("new", "new", "Plus")
         : item("new", "start", "Play", "major")) +
       item("online", "online", "Users") +
+      item("journey", "journey", "Compass", "journey-link") +
       item("puzzles", "puzzles", "Mountain") +
       item("records", "records", "ScrollText") +
       item("theatre", "theatre", "Swords") +

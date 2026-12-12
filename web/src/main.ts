@@ -64,12 +64,44 @@ import {
   transcript,
 } from "./model";
 import "./salon.css";
+import { Journey } from "./journey";
+import { Coach, canStudy, turnAt } from "./coach";
+let journey: Journey;
+const coach = new Coach((draw = true) => {
+  if (!review || journey?.active || !coach.active || table.busy) return;
+  const slot = document.querySelector<HTMLElement>(".coach-slot");
+  if (slot) slot.innerHTML = coach.html(review, frame);
+  if (draw) redraw();
+});
+const studyAllowed = () =>
+  !!review && (!g.arena || !!g.winner) && canStudy(review);
+function coachActions() {
+  if (!studyAllowed()) return "";
+  return (
+    '<div class="coach-actions">' +
+    b(
+      "guess",
+      "Eye",
+      t("guessMove"),
+      "",
+      frame === review!.history.length ? "disabled" : "",
+    ) +
+    b(
+      "coach",
+      "Compass",
+      t(coach.active ? "records" : "analyse"),
+      coach.active ? "studying" : "",
+    ) +
+    "</div>"
+  );
+}
 let g: Game,
   draft: Config,
   selected = -1,
   hint: number[] | null = null,
   table: Table,
   working = false,
+  changingPlayback = false,
   received = Date.now(),
   page = "";
 const controlled = (c: string) =>
@@ -82,6 +114,7 @@ function hall() {
     try {
       const n = game || (await localApi("state"));
       dlg.close();
+      coach.close();
       review = null;
       stopRobot();
       lobby(!game, n);
@@ -126,10 +159,14 @@ function tick() {
 }
 function header() {
   document.documentElement.lang = prefs.lang === "tw" ? "zh-Hant" : prefs.lang;
+  if (table) table.el.setAttribute("aria-label", t("boardKeys"));
   document.documentElement.dir = prefs.lang === "ar" ? "rtl" : "ltr";
   document.body.classList.toggle("western", !han());
   $("header").innerHTML =
     '<button class="logo" data-do="home">弈山河<i>象棋</i></button><nav>' +
+    '<span class="dojo-nav">' +
+    b("dojo:return", "ChevronLeft", t("back")) +
+    "<span></span></span>" +
     b("live", "Swords", t("play"), "active") +
     b("puzzles", "Mountain", t("puzzles")) +
     b("records", "ScrollText", t("records")) +
@@ -147,6 +184,7 @@ function header() {
     tool("how", "CircleHelp", "how");
   $("[data-do=music]").classList.toggle("off", !prefs.music);
   if (inLobby() && g) paintLobby(g);
+  if (journey?.active) journey.heading();
 }
 function player(c: string) {
   const cpu = g.mode === "cvc" || (g.mode === "pve" && g.side !== c);
@@ -214,6 +252,7 @@ function moveList(h: Step[], count = h.length) {
   );
 }
 function rail() {
+  if (journey?.active) return journey.render();
   const { mode, turn, history: h } = g;
   let puzzle = puzzles.find(
     (o) => JSON.stringify(o.board) === JSON.stringify(g.config.board),
@@ -253,7 +292,10 @@ function rail() {
         review.history.length +
         "</div>" +
         trophies(review.history.slice(0, frame)) +
-        moveList(review.history, frame) +
+        (coach.active
+          ? '<div class="coach-slot">' + coach.html(review, frame) + "</div>"
+          : moveList(review.history, frame)) +
+        coachActions() +
         '<div class="actions">' +
         b("first", "StepBack", "") +
         b("prev", "ChevronLeft", t("prev")) +
@@ -336,7 +378,8 @@ function rail() {
   const list = $(".list");
   if (review) {
     const latest = $(".latest");
-    if (latest) list.scrollTop = latest.offsetTop - list.clientHeight * 0.5;
+    if (latest && list)
+      list.scrollTop = latest.offsetTop - list.clientHeight * 0.5;
   } else list.scrollTop = list.scrollHeight;
   $("#caption").innerHTML = review
     ? ""
@@ -348,12 +391,14 @@ function rail() {
   tick();
 }
 function redraw() {
+  if (journey?.active) return journey.draw();
   if (review)
     table.show(
       rewind(review.board, review.history, frame),
       -1,
       [],
       review.history[frame - 1],
+      coach.arrow(),
     );
   else table.show(g.board, selected, g.legal, g.history.at(-1), hint);
 }
@@ -391,9 +436,9 @@ async function present(
 ) {
   table.show(board);
   $("#toast").classList.remove("on");
-  $("#caption").innerHTML = table.film
-    ? b("skip", "SkipForward", t("skip"))
-    : "";
+  $("#caption").innerHTML =
+    (watch && !g.winner ? b("pause", "Pause", t("pause")) : "") +
+    (table.film ? b("skip", "SkipForward", t("skip")) : "");
   const plan = performanceFor(m);
   const lost =
     m.captured?.[1] === "K" ? m.captured : mate ? board[king ?? -1] : null;
@@ -459,6 +504,7 @@ async function update(n: Game) {
   selected = -1;
   hint = null;
   if (newGame) {
+    coach.close();
     review = null;
     table.flip = g.arena?.role === "b" || (g.mode === "pve" && g.side === "b");
   }
@@ -476,6 +522,7 @@ async function update(n: Game) {
     await table.shuffle(g.board);
   } else if (
     !newGame &&
+    !g.paused &&
     prev &&
     m &&
     g.history.length === prev.history.length + 1 &&
@@ -501,6 +548,48 @@ async function update(n: Game) {
   rail();
   if (prev && g.winner === "draw" && !dlg.open) await peace();
   if (prev && g.winner && !dlg.open) result();
+}
+// The native computer keeps playing while a film is on screen. A pause
+// must reach the engine now, even if rendering still owns the board.
+async function playback() {
+  if (
+    changingPlayback ||
+    g.mode !== "cvc" ||
+    g.winner ||
+    journey.active ||
+    review ||
+    g.arena
+  )
+    return;
+  changingPlayback = true;
+  const session = g.session,
+    paused = !g.paused;
+  if (table.busy) {
+    sounds.stopVoice();
+    table.finish = true;
+  }
+  try {
+    let snapshot: Game = g;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        snapshot = await localApi("pause", { paused, rev: snapshot.rev });
+        break;
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== "stale" || attempt) throw e;
+        snapshot = await localApi("state");
+        if (snapshot.session !== session || snapshot.winner) return;
+        if (snapshot.paused === paused) break;
+      }
+    }
+    while (working || table.busy)
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    if (g.session === session && !g.arena && snapshot.rev > g.rev)
+      await update(snapshot);
+  } catch {
+    toast(t("error"));
+  } finally {
+    changingPlayback = false;
+  }
 }
 async function action(a: string, data: object = {}) {
   if (working || table.busy) return;
@@ -535,6 +624,8 @@ async function action(a: string, data: object = {}) {
   }
 }
 function pick(i: number) {
+  if (journey?.pending) return;
+  if (journey?.active) return journey.pick(i);
   if (
     !g ||
     working ||
@@ -740,8 +831,10 @@ const record = (): RecordFile => ({
 function view(r: RecordFile, n = 0) {
   dlg.close();
   lobby(false, g);
+  if (review !== r) coach.close();
   review = r;
   frame = Math.min(r.history.length, Math.max(n, 0));
+  if (coach.active) void coach.show(r, frame);
   redraw();
   rail();
 }
@@ -789,6 +882,8 @@ document.addEventListener("click", async (e) => {
     dlg.close();
     return;
   }
+  if (k === "pause" && g.mode === "cvc") return playback();
+  if (changingPlayback) return;
   if (k === "skip") {
     sounds.stopVoice();
     table.finish = true;
@@ -799,6 +894,29 @@ document.addEventListener("click", async (e) => {
     table.finish = true;
     return;
   }
+  if (k === "dojo") {
+    if (!working) await journey.command(v);
+    return;
+  }
+  if (journey.pending) return;
+  if (journey.active) {
+    if (k === "home") {
+      journey.exit(false);
+      if (journey.active) return;
+    } else if (
+      ![
+        "music",
+        "view",
+        "rotate",
+        "full",
+        "sound",
+        "settings",
+        "audition",
+        "how",
+      ].includes(k)
+    )
+      return;
+  }
   if (dlg.open && page === "editor") {
     editorClick(k, v, (c) => {
       draft = c;
@@ -807,6 +925,32 @@ document.addEventListener("click", async (e) => {
     return;
   }
   switch (k) {
+    case "journey":
+      page = "journey";
+      await journey.open();
+      break;
+    case "coach":
+      if (!review || !studyAllowed()) return;
+      if (coach.active) coach.close();
+      else void coach.show(review, frame);
+      rail();
+      redraw();
+      break;
+    case "scan":
+      if (review && studyAllowed()) void coach.show(review, frame, true);
+      break;
+    case "sample":
+      if (review && studyAllowed()) view(review, +v);
+      break;
+    case "candidate":
+      coach.select(+v);
+      break;
+    case "guess":
+      if (!working && review && studyAllowed()) {
+        coach.close();
+        await journey.guess(review, frame);
+      }
+      break;
     case "online":
       hall();
       break;
@@ -868,13 +1012,7 @@ document.addEventListener("click", async (e) => {
         toast(t("invalid"));
         break;
       }
-      const turn =
-        review.history[frame]?.piece[0] ||
-        (review.history.at(-1)?.piece[0] === "r"
-          ? "b"
-          : review.history.length
-            ? "r"
-            : review.config?.turn || "r");
+      const turn = turnAt(review, frame);
       const custom = review.config?.variant === "custom";
       draft = {
         mode: "pve",
@@ -899,6 +1037,7 @@ document.addEventListener("click", async (e) => {
     case "resume":
     case "live":
       lobby(false, g);
+      coach.close();
       review = null;
       redraw();
       rail();
@@ -1002,6 +1141,9 @@ document.addEventListener("click", async (e) => {
     case "undo":
       await action(k);
       break;
+    case "pause":
+      await action("pause", { paused: !g.paused });
+      break;
     case "resign":
       page = "resign";
       modal(
@@ -1017,14 +1159,17 @@ document.addEventListener("click", async (e) => {
     case "yes":
       await action("resign");
       break;
-    case "pause":
-      await action("pause", { paused: !g.paused });
-      break;
     case "puzzles":
       page = k;
       modal(
         t(k),
-        '<div class="studies">' +
+        b(
+          "journey",
+          "Compass",
+          t("journey") + " · " + t("dailyThree"),
+          "dojo-shortcut",
+        ) +
+          '<div class="studies">' +
           puzzles
             .map((o, i) =>
               b(
@@ -1166,18 +1311,36 @@ addEventListener("jade-track", () => {
 document.addEventListener("fullscreenchange", header);
 addEventListener("keydown", (e) => {
   if (dlg.open || menuKeys(e) || !table || !g) return;
-  if (e.key === " " && table.busy) {
+  if (
+    e.key === " " &&
+    table.busy &&
+    g.mode === "cvc" &&
+    !journey.active &&
+    !review &&
+    !g.winner
+  ) {
+    e.preventDefault();
+    if (!e.repeat) void playback();
+    return;
+  }
+  if ((e.key === " " || e.key === "Escape") && table.busy) {
     e.preventDefault();
     sounds.stopVoice();
     table.finish = true;
     return;
   }
+  if (journey.pending) return;
+  if ((journey.active || !review) && table.keyboard(e)) return;
+  if (journey.active) {
+    if (e.key === "Escape") journey.exit();
+    if (e.key === "h" && !e.repeat)
+      document
+        .querySelector<HTMLButtonElement>('[data-do="dojo:hint"]')
+        ?.click();
+    return;
+  }
   if (e.key === "Escape") {
-    if (table.busy) {
-      sounds.stopVoice();
-      table.finish = true;
-      return;
-    }
+    coach.close();
     review = null;
     pick(-1);
     redraw();
@@ -1191,7 +1354,7 @@ addEventListener("keydown", (e) => {
     document.activeElement?.tagName !== "BUTTON"
   ) {
     e.preventDefault();
-    action("pause", { paused: !g.paused });
+    if (!e.repeat) void playback();
     return;
   }
   if (review && e.key.startsWith("Arrow"))
@@ -1204,16 +1367,35 @@ async function boot() {
     document.fonts.load("40px Brush"),
   ]);
   table = new Table($("#stage"), pick);
+  let returnLobby = false;
+  journey = new Journey(
+    table,
+    () => {
+      returnLobby = inLobby();
+      dlg.close();
+      lobby(false, g);
+    },
+    () => {
+      redraw();
+      rail();
+      lobby(returnLobby, g);
+    },
+    present,
+  );
   configure();
   header();
   await update(data);
   await table.prepareStage().catch((e) => console.warn("Stage warm-up", e));
   const direct = /^#(?:play$|history(?:\/|$)|theatre$)/.test(location.hash);
   lobby(!direct, g);
-  welcome(direct);
+  welcome(direct || /^#(?:journey$|trial\/)/.test(location.hash));
   const linkedStage = () => {
-    if (working || table.busy) return;
-    if (location.hash === "#classics") {
+    if (working || table.busy || journey.active || journey.pending) return;
+    const trial = /^#trial\/(\d+)(\/mirror)?$/.exec(location.hash);
+    if (location.hash === "#journey" || trial) {
+      page = "journey";
+      void journey.open(trial ? Number(trial[1]) : undefined, !!trial?.[2]);
+    } else if (location.hash === "#classics") {
       page = "classics";
       void classics(view).catch(() => toast(t("error")));
     } else if (location.hash === "#online") hall();
@@ -1242,7 +1424,9 @@ async function boot() {
     focusLobby();
     if (
       !working &&
-      (location.hash === "#classics" ||
+      (location.hash === "#journey" ||
+        /^#trial\/\d+(?:\/mirror)?$/.test(location.hash) ||
+        location.hash === "#classics" ||
         location.hash === "#online" ||
         location.hash === "#theatre" ||
         /^#history(?:\/|$)/.test(location.hash))
@@ -1253,9 +1437,21 @@ async function boot() {
   let poll = false,
     lastNet = 0;
   setInterval(async () => {
-    if (working || table.busy || poll || document.hidden || inLobby()) return;
+    if (
+      journey.active ||
+      journey.pending ||
+      changingPlayback ||
+      working ||
+      table.busy ||
+      poll ||
+      document.hidden ||
+      inLobby()
+    )
+      return;
     const before = g;
     const valid = () =>
+      !journey.active &&
+      !journey.pending &&
       g === before &&
       !working &&
       !table.busy &&
@@ -1284,9 +1480,12 @@ async function boot() {
       const data = await api("state", { since: g.rev });
       if (
         !data.same &&
+        !changingPlayback &&
         !working &&
         !table.busy &&
         !inLobby() &&
+        !journey.active &&
+        !journey.pending &&
         before === g &&
         rev === g.rev
       ) {

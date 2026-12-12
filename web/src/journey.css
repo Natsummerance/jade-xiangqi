@@ -1,0 +1,788 @@
+/* Training hall */
+.paths .journey-link svg {
+  color: var(--wine);
+}
+@media (max-height: 580px) and (min-aspect-ratio: 1/1) {
+  .paths button:not(.major),
+  .western .paths button:not(.major) {
+    min-height: 9vh;
+  }
+  .paths:has(button:nth-child(8)) button:not(.major) {
+    min-height: 7.95vh;
+  }
+}
+dialog.dojo {
+  width: min(880px, 94vw);
+  padding: 22px 28px 24px;
+  background:
+    linear-gradient(134deg, #fff1d5f7, #f8e5c4f7),
+    url(/art/mountains.webp) center/cover;
+}
+.dojo .modalHead {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border: 0;
+}
+.dojo .modalHead h2 {
+  font: normal 31px/1.1 var(--art);
+}
+.western .dojo .modalHead h2,
+.western .dojo-banner h3 {
+  font: 600 23px/1.1 var(--serif);
+}
+.dojo-banner,
+.training-title {
+  background:
+    linear-gradient(95deg, #0e2f2eeb, #193b3b6b 55%, #112923ec),
+    url(/art/empire.webp) center 44% / cover;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ffedcc;
+  box-shadow: inset 0 0 0 1px #7e5924;
+  outline: 1px solid #ecca836b;
+  outline-offset: -5px;
+}
+.dojo-banner {
+  padding: 16px 26px;
+  border-radius: 5px;
+}
+.dojo-banner > div:last-child {
+  text-align: end;
+}
+.dojo-banner h3 {
+  color: #ffedcc;
+  text-shadow: 0 2px 4px #13251e;
+  margin: 4px 0 0;
+  font: normal clamp(28px, 4vh, 40px)/1.15 var(--art);
+  letter-spacing: 0.08em;
+}
+.dojo-banner time {
+  font:
+    600 12px/1.2 Georgia,
+    serif;
+  letter-spacing: 0.18em;
+  color: var(--gilt);
+}
+.dojo-banner strong {
+  font:
+    normal 31px/1.1 Georgia,
+    serif;
+  display: block;
+  color: var(--gilt);
+}
+.dojo-banner small {
+  font-size: 13px;
+}
+.trials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 15px 0;
+}
+.trial {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #a88753;
+  border-radius: 5px;
+  box-shadow:
+    0 2px 5px #5b360e1c,
+    inset 0 0 0 3px #ffedc7,
+    inset 0 0 0 4px #b0854a4f;
+  background:
+    linear-gradient(135deg, #f7da9ee6, #ffedcdec 56%, #f5d39ce6),
+    url(/art/mountains.webp) center bottom/auto 100%;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.trial.passed {
+  border-color: #6b8954;
+}
+.trial > button:first-child {
+  padding: 13px 15px 11px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: normal;
+}
+.trial-label,
+.overall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.trial-label strong {
+  font: normal 24px/1.15 var(--art);
+  color: #74301c;
+}
+.western .trial-label strong {
+  font: bold 17px var(--serif);
+}
+.trial .mini {
+  width: 100%;
+  height: clamp(145px, 25vh, 235px);
+  font-family: var(--art);
+  filter: drop-shadow(0 1px 0.5px #70280d29);
+}
+.seals,
+.trial-track {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+.seals i,
+.trial-track i {
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  border: 1px solid #ad905c;
+  box-shadow: inset 0 0 0 2px #fbe5bd;
+}
+.seals i.lit,
+.trial-track i.lit {
+  border-color: #9e301c;
+  background: #b8381d;
+}
+.win-in {
+  font-weight: 700;
+  color: var(--teal);
+  font-size: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.win-in svg {
+  width: 17px;
+  height: 17px;
+}
+.trial small,
+.training-body > small {
+  color: #795130;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.trial .drill,
+.dojo-shortcut {
+  background: #fff1d050;
+  border-top: 1px solid #b4915266;
+  font-size: 14px;
+  min-height: 40px;
+  margin: 0 7px 5px;
+  color: #6f281b;
+  gap: 7px;
+}
+.dojo-shortcut {
+  width: 100%;
+  margin: 0 0 14px;
+  border: 1px solid #b49152;
+  background: var(--lacquer);
+  color: var(--paper);
+}
+.paths-extra {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.paths-extra button {
+  text-align: start;
+  justify-content: flex-start;
+  padding: 13px;
+  background: var(--lacquer);
+  border: 1px solid #b08b47;
+  color: #ffedc9;
+  border-radius: 4px;
+  white-space: normal;
+  font-size: 17px;
+  gap: 11px;
+}
+.paths-extra svg:first-child {
+  width: 26px;
+  height: 26px;
+  color: #fbd59a;
+  flex: none;
+}
+.paths-extra svg:last-child {
+  margin-inline-start: auto;
+  flex: none;
+}
+.paths-extra small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f4e2bf;
+}
+.paths-extra button:disabled {
+  opacity: 0.74;
+  cursor: default;
+}
+.overall {
+  margin-top: 16px;
+  gap: 20px;
+  font-size: 14px;
+  color: #68442c;
+}
+.overall progress,
+.recall-clock {
+  flex: 1;
+  accent-color: var(--wine);
+  height: 9px;
+  max-width: 100%;
+  min-width: 0;
+}
+.recall-clock {
+  flex: none;
+  width: 100%;
+}
+@media (hover: hover) {
+  .trial:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 9px #753c1726;
+  }
+  .trial .drill:hover,
+  .training-actions button:not(.main-try):hover,
+  .coach-actions button:hover {
+    background: #bd924435;
+  }
+  .paths-extra button:enabled:hover,
+  .training-actions .main-try:hover,
+  .dojo-shortcut:hover {
+    background: #7f311e;
+  }
+}
+@media (max-width: 640px) {
+  dialog.dojo {
+    padding: 17px;
+  }
+  .dojo .modalHead {
+    margin: 0 0 4px;
+  }
+  .dojo .modalHead h2 {
+    font-size: 25px;
+  }
+  .dojo-banner {
+    padding: 15px;
+  }
+  .dojo-banner time {
+    font-size: 10px;
+  }
+  .dojo-banner strong {
+    font-size: 24px;
+  }
+  .dojo-banner h3 {
+    font-size: 26px;
+  }
+  .trials {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .trial {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .trial > button:first-child {
+    display: grid;
+    grid-template-columns: clamp(67px, 21vw, 105px) minmax(0, 1fr);
+    gap: 3px 9px;
+    padding: 9px;
+    min-width: 0;
+    text-align: start;
+    justify-items: start;
+  }
+  .trial .mini {
+    grid-area: 1/1/4/2;
+    width: 100%;
+    height: auto;
+  }
+  .trial-label {
+    align-self: end;
+    gap: 4px;
+  }
+  .trial-label strong,
+  .western .trial-label strong {
+    font-size: 18px;
+  }
+  .trial-label .seals {
+    gap: 5px;
+  }
+  .trial-label i {
+    width: 7px;
+    height: 7px;
+    box-shadow: inset 0 0 0 1px #fbe5bd;
+  }
+  .trial .drill {
+    flex-direction: column;
+    width: 20%;
+    max-width: 68px;
+    margin: 7px 5px 7px 0;
+    padding: 5px;
+    white-space: normal;
+    font-size: 12px;
+    border: none;
+    border-inline-start: 1px solid #b4915266;
+    overflow-wrap: anywhere;
+  }
+  .win-in {
+    font-size: 13px;
+    justify-content: flex-start;
+  }
+  .trial small {
+    font-size: 12px;
+    align-self: start;
+  }
+  .paths-extra {
+    gap: 8px;
+    grid-template-columns: 1fr;
+  }
+  .paths-extra button {
+    padding: 8px 10px;
+    font-size: 15px;
+  }
+  .paths-extra small {
+    margin-top: 1px;
+  }
+  .overall {
+    margin-top: 12px;
+    font-size: 12px;
+  }
+}
+/* The board and the practice rail share one projection. */
+#stage:focus {
+  outline: none;
+}
+.board-cursor {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  outline: 3px solid #123e38;
+  box-shadow:
+    inset 0 0 0 2px #fff1af,
+    0 0 0 5px #fff1af;
+  border-radius: 22%;
+  font-size: 0;
+}
+.in-training header nav > button,
+.dojo-nav {
+  display: none;
+}
+.in-training header nav .dojo-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 50vw;
+  color: var(--teal);
+  font-size: 16px;
+}
+.dojo-nav button {
+  color: var(--wine);
+  font-size: 15px;
+  gap: 4px;
+}
+.dojo-nav > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 900px), (max-aspect-ratio: 10/11) {
+  .in-training header nav .dojo-nav {
+    max-width: 90vw;
+    font-size: 14px;
+  }
+}
+.training-actions button.main-try:hover:not(:disabled),
+.paths-extra button:hover:not(:disabled),
+button.dojo-shortcut:hover:not(:disabled) {
+  color: #fff1d4;
+}
+.coach-actions button.studying:hover:not(:disabled) {
+  background: var(--wine);
+  color: #fff1d4;
+}
+.training-card {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  border: 2px solid #805126;
+  background:
+    linear-gradient(#fff2d9ef, #fbe6bfe6),
+    url(/art/mountains.webp) center/cover;
+  box-shadow:
+    0 10px 27px #46270f4d,
+    inset 0 0 0 5px #ffedc7,
+    inset 0 0 0 6px #b0854a6b;
+  border-radius: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.training-title {
+  padding: 20px 18px;
+  font-size: 17px;
+  min-height: 65px;
+}
+.training-title svg {
+  color: var(--gilt);
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.training-title span {
+  color: var(--gilt);
+  font:
+    600 16px Georgia,
+    serif;
+  white-space: nowrap;
+}
+.training-body {
+  padding: 21px 16px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.training-body > small {
+  overflow-wrap: anywhere;
+}
+.training-body > .seals {
+  gap: 21px;
+  margin-block: 9px;
+}
+.training-body > .seals i {
+  width: 22px;
+  height: 22px;
+}
+.trial-summary h3 {
+  margin: 0;
+  font: normal 28px/1.3 var(--art);
+  color: var(--teal);
+}
+.western .trial-summary h3 {
+  font: 600 19px/1.3 var(--serif);
+}
+.trial-summary p {
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 9px 0 0;
+}
+.trial-summary p.warn {
+  color: var(--wine);
+  font-weight: 600;
+}
+.token {
+  display: inline-grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 10px;
+  background: radial-gradient(ellipse at 20% 20%, #fff3d2, #dfa35c);
+  border: 5px double #985520;
+  box-shadow:
+    0 3px #824214,
+    0 6px 5px #52341750;
+  border-radius: 50%;
+  font: 40px/1 var(--art);
+}
+.trial-log {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 13px;
+}
+.trial-log .r,
+.token.r {
+  color: var(--wine);
+}
+.training-actions,
+.coach-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 17px;
+}
+.training-actions button,
+.coach-actions button,
+.judgment > [data-do] {
+  border: 1px solid #b79958;
+  justify-content: center;
+  gap: 6px;
+  min-height: 39px;
+  font-size: 14px;
+  padding: 5px;
+  border-radius: 3px;
+  white-space: normal;
+}
+.training-actions button:only-child,
+.training-actions button:last-child:nth-child(2),
+.training-actions .main-try {
+  grid-column: 1/-1;
+}
+.training-actions .main-try {
+  min-height: 48px;
+  background: var(--lacquer);
+  color: #ffedc9;
+  font-size: 18px;
+}
+.training-actions:has(> :nth-child(4)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.training-actions:has(> :nth-child(4)) button:not(.main-try) {
+  flex-direction: column;
+  font-size: 12px;
+}
+.coach-actions {
+  grid-column: 1/-1;
+  padding: 4px 0;
+}
+.coach-actions button {
+  font-size: 14px;
+  min-height: 34px;
+}
+.coach-actions .studying {
+  background: var(--teal);
+  color: var(--paper);
+}
+.coach-slot {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  grid-column: 1/-1;
+  scrollbar-width: thin;
+}
+.judgment {
+  text-align: center;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.judgment small {
+  font-size: 12px;
+  display: block;
+  color: #754c26;
+}
+.judgment > [data-do] {
+  margin: 6px auto;
+  width: 100%;
+  min-height: 32px;
+}
+.top-lines {
+  margin: 5px 0;
+}
+.top-lines button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 6px;
+  border-bottom: 1px solid #c2a36b75;
+  font-size: 14px;
+}
+.top-lines button[aria-pressed="true"] {
+  background: #f0d49c;
+  color: #8b2815;
+}
+.top-lines strong {
+  font:
+    600 13px Georgia,
+    serif;
+}
+.swing {
+  display: flex;
+  position: relative;
+  background: linear-gradient(
+    transparent 49%,
+    #a27948 49%,
+    #a27948 51%,
+    transparent 51%
+  );
+  height: 60px;
+}
+.swing button {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+.swing button.here,
+.swing button:hover {
+  background: #75431f25;
+}
+.swing button i {
+  position: absolute;
+  left: 7%;
+  width: 86%;
+  border-radius: 2px;
+}
+.swing .red i {
+  bottom: 50%;
+  background: #ac4027;
+}
+.swing .black i {
+  top: 50%;
+  background: #17453d;
+}
+[dir="rtl"] .training-card {
+  direction: rtl;
+}
+@media (max-width: 900px), (max-aspect-ratio: 10/11) {
+  .training-title {
+    font-size: 15px;
+    padding: 9px 14px;
+    min-height: 0;
+  }
+  .training-title svg {
+    width: 18px;
+    height: 18px;
+  }
+  .training-body {
+    padding: 9px 12px 0;
+    gap: 3px;
+  }
+  .trial-track,
+  .trial-log,
+  .training-body > small {
+    display: none;
+  }
+  .trial-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .trial-summary h3,
+  .western .trial-summary h3 {
+    font-size: 19px;
+  }
+  .trial-summary p {
+    line-height: 1.35;
+    margin: 3px 0 0;
+    font-size: 13px;
+  }
+  .trial-summary .token {
+    width: 43px;
+    height: 43px;
+    font-size: 28px;
+    flex: none;
+    margin: 0;
+  }
+  .training-body > .seals {
+    margin: 2px;
+  }
+  .training-body > .seals i {
+    width: 14px;
+    height: 14px;
+  }
+  .training-actions,
+  .training-actions:has(> :nth-child(4)) {
+    padding: 9px 11px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .training-actions button,
+  .training-actions .main-try,
+  .training-actions:has(> :nth-child(4)) button:not(.main-try) {
+    flex: 1 1 0;
+    min-height: 42px;
+    font-size: 13px;
+    flex-direction: row;
+  }
+  .training-actions button svg {
+    display: none;
+  }
+  .panel:has(.coach-actions) > .actions {
+    grid-row: 5;
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .panel:has(.coach-actions) > .primary {
+    grid-row: 6;
+    grid-column: 2;
+  }
+  .panel:has(.coach-actions) > .return-live {
+    grid-row: 6;
+    grid-column: 1;
+  }
+  .coach-actions {
+    grid-row: 4;
+  }
+  .coach-slot {
+    grid-row: 3;
+    max-height: 24vh;
+  }
+  .judgment {
+    padding: 2px 0;
+  }
+  .top-lines {
+    display: flex;
+    gap: 2px;
+    margin: 2px 0;
+  }
+  .top-lines button {
+    font-size: 12px;
+    flex-direction: column;
+    padding: 3px 1px;
+  }
+  .swing {
+    height: 36px;
+  }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 13/10) and (min-width: 530px),
+  (max-width: 900px) and (min-width: 740px) and (min-aspect-ratio: 6/5) {
+  .training-card {
+    max-height: 90dvh;
+  }
+  .training-actions,
+  .training-actions:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .panel:has(.coach-actions) {
+    display: flex;
+    overflow: auto;
+  }
+  .panel:has(.coach-actions) > * {
+    flex-shrink: 0;
+    width: 100%;
+  }
+  .panel:has(.coach-actions) > .list,
+  .panel:has(.coach-actions) > .coach-slot {
+    min-height: 50px;
+    flex: 1 0 auto;
+    max-height: 38vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .training-body > .seals i.lit {
+    animation: press-seal 0.34s both;
+  }
+  .training-body > .seals i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .training-body > .seals i:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  @keyframes press-seal {
+    from {
+      transform: scale(2.4) rotate(15deg);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1) rotate(45deg);
+      opacity: 1;
+    }
+  }
+}

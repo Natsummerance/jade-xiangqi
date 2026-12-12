@@ -15,7 +15,7 @@ import {
   createFX,
   poseFX,
 } from "./actors";
-import type { Board, Step } from "./common";
+import { glyph, type Board, type Step } from "./common";
 const V = T.Vector3,
   tau = Math.PI * 2;
 const smooth = (t: number) => {
@@ -69,6 +69,61 @@ export class Table {
   ray = new T.Raycaster();
   board: Board = [];
   selected = -1;
+  private cursor = document.createElement("span");
+  private cell = 67;
+  private cursorOn = false;
+  keyboard(e: KeyboardEvent) {
+    if (
+      this.busy ||
+      document.activeElement !== this.el ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    )
+      return false;
+    const delta: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -9,
+      ArrowDown: 9,
+    };
+    if (!Object.hasOwn(delta, e.key) && e.key !== "Enter" && e.key !== " ")
+      return false;
+    e.preventDefault();
+    const d = (this.flip ? -1 : 1) * (delta[e.key] || 0);
+    if (!this.cursorOn) {
+      this.cursorOn = true;
+      this.cell = this.selected >= 0 ? this.selected : this.flip ? 22 : 67;
+    }
+    const next = this.cell + d;
+    if (
+      next >= 0 &&
+      next < 90 &&
+      (Math.abs(d) !== 1 || Math.floor(next / 9) === Math.floor(this.cell / 9))
+    )
+      this.cell = next;
+    this.positionCursor();
+    if (!d && !e.repeat) this.pick(this.cell);
+    return true;
+  }
+  private positionCursor() {
+    this.cursor.hidden = !this.cursorOn || this.busy;
+    if (this.cursor.hidden) return;
+    const v = this.point(this.cell).project(this.camera);
+    const radius = this.point(this.cell)
+      .add(new V(0.52, 0, 0))
+      .project(this.camera);
+    this.cursor.style.left = (v.x + 1) * 50 + "%";
+    this.cursor.style.top = (1 - v.y) * 50 + "%";
+    this.cursor.style.width = Math.abs(radius.x - v.x) * 100 + "%";
+    const piece = this.board[this.cell];
+    const label =
+      "abcdefghi"[this.cell % 9] +
+      (9 - Math.floor(this.cell / 9)) +
+      " " +
+      (piece ? piece[0] + " " + glyph(piece) : "");
+    if (this.cursor.textContent !== label) this.cursor.textContent = label;
+  }
   constructor(
     readonly el: HTMLElement,
     readonly pick: (i: number) => void,
@@ -120,8 +175,32 @@ export class Table {
     );
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
+    el.tabIndex = 0;
+    this.cursor.className = "board-cursor";
+    this.cursor.setAttribute("role", "status");
+    el.append(this.cursor);
+    el.addEventListener("blur", () => {
+      this.cursorOn = false;
+      this.positionCursor();
+    });
+    el.addEventListener("focus", () => {
+      if (el.matches(":focus-visible")) {
+        this.cell = this.selected >= 0 ? this.selected : this.flip ? 22 : 67;
+        this.cursorOn = true;
+        this.positionCursor();
+      }
+    });
     let down = -1;
+    el.addEventListener("pointercancel", () => {
+      down = -1;
+    });
+    el.addEventListener("lostpointercapture", () => {
+      down = -1;
+    });
     el.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || this.busy || e.button !== 0) return;
+      this.cursorOn = false;
+      this.positionCursor();
       down = this.at(e);
       if (down !== -1) el.setPointerCapture(e.pointerId);
     });
@@ -133,7 +212,7 @@ export class Table {
           : "default";
     });
     el.addEventListener("pointerup", (e) => {
-      if (this.busy || e.button !== 0) return;
+      if (!e.isPrimary || this.busy || e.button !== 0) return;
       const i = this.at(e);
       if (i < 0) {
         this.pick(-1);
@@ -198,6 +277,7 @@ export class Table {
   }
   draw() {
     this.renderer.render(this.scene, this.camera);
+    this.positionCursor();
   }
   coin(code: string) {
     let key = code.endsWith("?") ? "xx?" : code;

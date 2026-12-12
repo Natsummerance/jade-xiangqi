@@ -1,12 +1,5 @@
 // Local play stays in this tab. Online games use arena.ts and a separate server match.
-type Reply = { id: number; data?: any; error?: string };
-const waiting = new Map<
-  number,
-  { resolve: (value: any) => void; reject: (err: Error) => void }
->();
-let engine: Worker | undefined;
-let serial = 0;
-
+import { BoardWorker } from "./board-worker";
 function tabKey() {
   try {
     // window.open can copy the opener's sessionStorage. Reuse the old key
@@ -33,37 +26,5 @@ function tabKey() {
   }
 }
 
-const saveKey = tabKey();
-function createWorker() {
-  const worker = new Worker(new URL("./worker-engine.ts", import.meta.url), {
-    type: "module",
-    name: "jade-xiangqi",
-  });
-  worker.onmessage = ({ data: { id, data, error } }: MessageEvent<Reply>) => {
-    const cb = waiting.get(id);
-    if (!cb) return;
-    waiting.delete(id);
-    if (error) cb.reject(new Error(error));
-    else cb.resolve(data);
-  };
-  worker.onerror = (event) => {
-    for (const cb of waiting.values())
-      cb.reject(new Error(event.message || "Engine failed"));
-    waiting.clear();
-    worker.terminate();
-    engine = undefined;
-  };
-  return worker;
-}
-
-export function standaloneApi(
-  action: string,
-  params: object = {},
-): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const worker = (engine ??= createWorker());
-    const id = ++serial;
-    worker.postMessage({ id, saveKey, request: { action, ...params } });
-    waiting.set(id, { resolve, reject });
-  });
-}
+const live = new BoardWorker(tabKey());
+export const standaloneApi = live.request.bind(live);
